@@ -32,15 +32,17 @@ Group the work before creating files:
 Create entities in dependency order so parent IDs exist before children reference them:
 
 ```bash
-# 1. Create Epic(s)
-make new TYPE=epc TITLE="<Epic Title>" OWNER="<@handle>"
+# 1. Create Epic(s), listing every CMP/CTR/DOM the epic realizes
+make new TYPE=epc TITLE="<Epic Title>" OWNER="<@handle>" IMPLEMENTS="CMP-XXX,CTR-XXX"
 
 # 2. Create Verification Spec(s) under the Epic
 make new TYPE=ver TITLE="<Verification Title>" OWNER="<@handle>" PARENT="EPC-XXX"
 
-# 3. Create Stories under the Epic
-make new TYPE=str TITLE="<Story Title>" OWNER="<@handle>" PARENT="EPC-XXX"
+# 3. Create Stories under the Epic, naming exactly what each story realizes
+make new TYPE=str TITLE="<Story Title>" OWNER="<@handle>" PARENT="EPC-XXX" IMPLEMENTS="CTR-XXX,DOM-XXX"
 ```
+
+Always pass `IMPLEMENTS=` for `EPC` and `STR`. Without it, the template's placeholder `implements: [CMP-001]` stays in place and still validates whenever `CMP-001` exists.
 
 ## Step 4: Populate Each Spec
 - **Frontmatter rules:**

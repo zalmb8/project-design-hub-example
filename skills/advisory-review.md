@@ -59,6 +59,7 @@ Follow `AGENTS.md` Section 3—do not scan the whole repository.
 
 2. Edit the generated `REV-XXX` file:
    - Set `altitude` to match the target entity's altitude.
+   - Set `**Pass:** <N>` in the body's Review Summary to this review's pass number.
    - Set `status` (`open` or `resolved`) and `verdict` (`approved`, `changes_requested`, or `blocked`) in frontmatter only—do **not** repeat Target or Verdict in the body.
    - Populate **Blockers (`[B1]`)**, **Gaps & Inconsistencies (`[G1]`)**, **Suggestions (`[S1]`)**, and the **Resolution Log**.
    - Never silently edit an `approved` target document during a review.

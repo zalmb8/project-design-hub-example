@@ -2,7 +2,7 @@
 """Scaffold a new design hub entity from .hub/templates/ and refresh the index.
 
 Usage: python3 scripts/new_entity.py --type cmp --title "Billing Service" [--owner @handle]
-           [--parent SYS-001] [--target CMP-001] [--root PATH] [--no-index]
+           [--parent SYS-001] [--target CMP-001] [--implements CMP-004,CTR-002] [--root PATH] [--no-index]
 
 Target folders come from x-hub.types in .hub/schema.json, so they cannot drift from the validator.
 """
@@ -60,9 +60,22 @@ def next_id(design_dir: Path, prefix: str) -> str:
     return f"{prefix}-{highest + 1:03d}"
 
 
+ID_PATTERN = re.compile(r"^[A-Z]{3}-[0-9]{3,}$")
+
+
+def parse_ids(raw: str) -> list[str]:
+    """Split a comma-separated ID list and reject anything that is not an entity ID."""
+    ids = [part.strip() for part in raw.split(",") if part.strip()]
+    bad = [i for i in ids if not ID_PATTERN.match(i)]
+    if not ids or bad:
+        raise ValueError(f"not a valid entity ID list: {raw!r}")
+    return ids
+
+
 def replace_link(frontmatter: str, key: str, value: str) -> str:
     """Replace the uncommented `key: [...]` list in frontmatter, or fail if the template has none."""
-    new, count = re.subn(rf"^(\s*{key}:\s*)\[[^\]]*\]", rf"\g<1>[{value}]", frontmatter, flags=re.M)
+    ids = ", ".join(parse_ids(value))
+    new, count = re.subn(rf"^(\s*{key}:\s*)\[[^\]]*\]", rf"\g<1>[{ids}]", frontmatter, flags=re.M)
     if count == 0:
         raise ValueError(f"this template has no '{key}:' link to set")
     return new
@@ -76,6 +89,7 @@ def render_template(
     owner: str | None,
     parent: str | None,
     target: str | None,
+    implements: str | None = None,
 ) -> str:
     if not template_text.startswith("---\n"):
         raise ValueError("Template missing opening '---' delimiter.")
@@ -99,6 +113,8 @@ def render_template(
         frontmatter = replace_link(frontmatter, "parent", parent)
     if target:
         frontmatter = replace_link(frontmatter, "affects", target)
+    if implements:
+        frontmatter = replace_link(frontmatter, "implements", implements)
 
     body = body.replace("{{ID}}", entity_id).replace("{{TITLE}}", title).replace("{{DATE}}", today)
     return frontmatter + body
@@ -111,6 +127,7 @@ def main() -> int:
     parser.add_argument("--owner", help="Owner handle (e.g. @zach)")
     parser.add_argument("--parent", help="Override default parent ID (e.g. EPC-001)")
     parser.add_argument("--target", help="Override default affects target ID (e.g. CMP-001)")
+    parser.add_argument("--implements", help="Override default implements IDs, comma-separated (e.g. CMP-004,CTR-002)")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root path")
     parser.add_argument("--no-index", action="store_true", help="Skip running build_index.py")
     args = parser.parse_args()
@@ -149,6 +166,7 @@ def main() -> int:
             owner=args.owner,
             parent=args.parent,
             target=args.target,
+            implements=args.implements,
         )
     except ValueError as exc:
         print(f"ERROR: {args.type}: {exc}", file=sys.stderr)

@@ -18,6 +18,7 @@ jobs:
           globs: |
             *.md
             design/**/*.md
+            skills/**/*.md
             #.hub/templates/**
 
       - uses: actions/setup-python@v5

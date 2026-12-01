@@ -93,6 +93,19 @@ with tempfile.TemporaryDirectory() as d:
     check("--owner sets owner", p is not None and parse_frontmatter(p)[0]["owner"] == "@acme/platform")
     check("entities created with flags pass validate.py", hub_errors(tmp) == [], "; ".join(hub_errors(tmp)))
 
+    new(tmp, "ctr", "Invoice API")
+    p = created(new(tmp, "epc", "Invoicing MVP", "--implements", "CMP-001"), tmp)
+    check("--implements sets one ID", p is not None and parse_frontmatter(p)[0]["links"]["implements"] == ["CMP-001"])
+    p = created(new(tmp, "str", "Create Invoice", "--parent", "EPC-001", "--implements", "CMP-001, CTR-001"), tmp)
+    check("--implements takes a comma-separated list",
+          p is not None and parse_frontmatter(p)[0]["links"]["implements"] == ["CMP-001", "CTR-001"])
+    check("entities created with --implements pass validate.py", hub_errors(tmp) == [], "; ".join(hub_errors(tmp)))
+    bad = new(tmp, "cmp", "Gateway", "--implements", "CMP-001")
+    check("--implements on a template without implements: fails",
+          bad.returncode == 1 and "no 'implements:' link" in bad.stderr, bad.stdout + bad.stderr)
+    bad = new(tmp, "str", "Bad IDs", "--parent", "EPC-001", "--implements", "CMP-001], evil: [x")
+    check("--implements rejects non-ID values", bad.returncode == 1 and "not a valid entity ID list" in bad.stderr,
+          bad.stdout + bad.stderr)
     bad = new(tmp, "epc", "Invoicing MVP", "--parent", "SYS-001")
     check("--parent on a template without parent: fails", bad.returncode == 1 and "no 'parent:' link" in bad.stderr,
           bad.stdout + bad.stderr)

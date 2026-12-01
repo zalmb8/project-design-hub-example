@@ -20,14 +20,15 @@ check:
 	$(PYTHON) scripts/build_index.py --check
 	$(MAKE) test
 
-# TYPE, TITLE, OWNER, PARENT and TARGET reach the recipe as environment variables, so the
+# TYPE, TITLE, OWNER, PARENT, TARGET and IMPLEMENTS reach the recipe as environment variables, so the
 # shell expands them ($$TITLE) and titles with quotes or backslashes pass through intact.
 new:
 	@if [ -z "$$TYPE" ] || [ -z "$$TITLE" ]; then \
-		echo 'Usage: make new TYPE=cmp TITLE="Billing Service" [OWNER=@handle] [PARENT=SYS-001] [TARGET=CMP-001]'; \
+		echo 'Usage: make new TYPE=cmp TITLE="Billing Service" [OWNER=@handle] [PARENT=SYS-001] [TARGET=CMP-001] [IMPLEMENTS=CMP-004,CTR-002]'; \
 		exit 1; \
 	fi
 	$(PYTHON) scripts/new_entity.py --type "$$TYPE" --title "$$TITLE" \
 		$${OWNER:+--owner "$$OWNER"} \
 		$${PARENT:+--parent "$$PARENT"} \
-		$${TARGET:+--target "$$TARGET"}
+		$${TARGET:+--target "$$TARGET"} \
+		$${IMPLEMENTS:+--implements "$$IMPLEMENTS"}
