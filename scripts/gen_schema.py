@@ -58,6 +58,8 @@ LIST_LINKS = {
       p: ["CMP","CTR","DOM"] for p in ["EPC","STR"]}),
   "consumes": ("Inbound contracts or external dependencies this entity uses.", {
       p: ["CTR","EXT"] for p in ["FLW","CMP"]}),
+  "involves": ("Actors that take part in this flow.", {
+      "FLW": ["ACT"]}),
   "exposes": ("Outbound contracts this entity provides.", {
       p: ["CTR"] for p in ["EXT","CMP"]}),
   "governed_by": ("Guardrails and decisions this entity must respect.", {
@@ -152,7 +154,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 5,
+    "version": 6,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},

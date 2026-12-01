@@ -737,6 +737,16 @@
                   "pattern": "^(CTR|EXT)-[0-9]{3,}$"
                 }
               },
+              "involves": {
+                "description": "Actors that take part in this flow.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(ACT)-[0-9]{3,}$"
+                }
+              },
               "governed_by": {
                 "description": "Guardrails and decisions this entity must respect.",
                 "type": "array",
@@ -1766,7 +1776,7 @@
     }
   },
   "x-hub": {
-    "version": 5,
+    "version": 6,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -2039,6 +2049,11 @@
           "CMP": [
             "CTR",
             "EXT"
+          ]
+        },
+        "involves": {
+          "FLW": [
+            "ACT"
           ]
         },
         "exposes": {
