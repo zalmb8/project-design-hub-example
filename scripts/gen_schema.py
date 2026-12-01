@@ -155,7 +155,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 8,
+    "version": 9,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
@@ -171,15 +171,27 @@ schema = {
       "storage": "one-way only; reverse edges are derived by tooling, never written by hand",
       "rules": {**{l: rules for l, (d, rules) in LIST_LINKS.items()},
                 **{l: "same type as source" for l in SCALAR_SAME_TYPE}}},
+    # Every key here is implemented by scripts/validate.py, which fails on any key it does not know.
     "graph_rules": {
       "targets_must_exist": True,
       "no_self_links": True,
       "no_parent_cycles": True,
       "superseded_status_requires_inbound": "supersedes",
       "resolved_question_requires_inbound": "answers",
-      "blocking_reviews": "an open rev (status: open) with verdict changes_requested or blocked prevents each of its affects targets from being approved or ready",
       "max_inbound": {"supersedes": 1},
-      "warn_on_link_to_inactive": True,
+      "blocking_reviews": {
+        "description": "An open review with a blocking verdict keeps each affects target from being approved or ready.",
+        "review_statuses": ["open"], "verdicts": ["changes_requested","blocked"], "target_statuses": ["approved","ready"]},
+      "unresolved_blockers": {
+        "description": "An entity cannot be approved, ready or in progress while any blocked_by target is still unresolved.",
+        "source_statuses": ["approved","ready","in_progress"], "resolved_statuses": ["resolved","accepted"]},
+      "no_dependency_on_inactive": {
+        "description": "An approved or ready entity cannot depend on an inactive (retired or rejected) entity.",
+        "source_statuses": ["approved","ready"],
+        "links": ["parent","implements","consumes","exposes","involves","governed_by","verified_by"]},
+      "warn_on_link_to_inactive": {
+        "description": "Any other link to an inactive entity is a warning, not an error. supersedes is exempt because it always points at a retired entity.",
+        "exempt_links": ["supersedes"]},
       "file_must_match_type_path": True,
       "id_must_match_filename": True,
       "spec_file_must_exist": True},
