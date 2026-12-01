@@ -102,18 +102,11 @@ All 17 entity types are validated against `.hub/schema.json`. Follow these rules
 
 ## 6. Required Verification Before Finishing
 
-Before committing or handing off any change to `design/`, run:
+Before committing or handing off any change to `design/`, run (after a one-time `pip install -r requirements-dev.txt`):
 
 ```bash
 make validate
 make index
 ```
 
-Do not consider a task complete if `make validate` fails or if `INDEX.md` is out of sync with `design/`.
-
-> **Tooling Status:** `make validate`, `make index`, `scripts/build_index.py` and `INDEX.md` arrive in Phase 5. Until then, run these instead (install their dependencies first with `pip install -r requirements-dev.txt`):
->
-> ```bash
-> python3 tests/test_schema.py
-> python3 tests/test_templates.py
-> ```
+Do not consider a task complete if `make validate` fails or if `INDEX.md` is out of sync with `design/`. `make check` runs everything CI runs.

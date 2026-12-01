@@ -24,6 +24,9 @@ Design documents live under `design/` and are separated by altitude so humans an
 ## Quick Start
 
 ```bash
+# Install the validator's dependencies (once)
+pip install -r requirements-dev.txt
+
 # Scaffold a new entity from .hub/templates/ with the next sequential ID
 make new TYPE=cmp TITLE="Billing Service"
 
@@ -32,12 +35,7 @@ make validate
 
 # Regenerate INDEX.md and .hub/graph.json
 make index
-```
 
-> **Tooling status:** Until Phase 5 scripts (`Makefile`, `validate.py`, `build_index.py`, `new_entity.py`) are implemented, verify schema and template integrity with:
->
-> ```bash
-> pip install -r requirements-dev.txt
-> python3 tests/test_schema.py
-> python3 tests/test_templates.py
-> ```
+# Run everything CI runs (schema, validation, index freshness, tests)
+make check
+```

@@ -60,7 +60,7 @@ When replacing an `approved`, `active`, or `accepted` entity:
 
 Before opening a PR that modifies `design/`:
 
-- [ ] Frontmatter passes schema validation (`make validate` once Phase 5 lands; currently `pip install -r requirements-dev.txt`, then `python3 tests/test_schema.py` and `python3 tests/test_templates.py`).
-- [ ] `INDEX.md` is up to date (`make index` once Phase 5 lands).
+- [ ] `make check` passes (install dependencies once with `pip install -r requirements-dev.txt`). CI runs the same command.
+- [ ] `INDEX.md` and `.hub/graph.json` are up to date (`make index`; `make new` refreshes them automatically).
 - [ ] Any `approved` or `ready` entity has no open `changes_requested` or `blocked` `REV` pointing to it.
 - [ ] Any `resolved` `QST` has an answering `ADR`, `SPK`, or `RFC` linked via `answers`.

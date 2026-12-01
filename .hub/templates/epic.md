@@ -22,9 +22,11 @@ links:
 
 ## Scope
 **In Scope:**
+
 -
 
 **Out of Scope:**
+
 -
 
 ## Execution Order & Dependencies
