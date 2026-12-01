@@ -33,6 +33,7 @@ IMPLEMENTED_RULES = {
     "max_inbound",
     "blocking_reviews",
     "unresolved_blockers",
+    "upstream_must_be_live",
     "no_dependency_on_inactive",
     "warn_on_link_to_inactive",
     "file_must_match_type_path",
@@ -243,6 +244,14 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
                         and rev.get("verdict") in rule["verdicts"]):
                     errors.append(f"{rel}: Cannot be '{status}' while review '{rev_id}' is "
                                   f"{rev['status']} with verdict '{rev['verdict']}'.")
+
+        rule = rules.get("upstream_must_be_live")
+        if rule and status in rule["source_statuses"]:
+            for link_key, dst_id in iter_link_targets(links):
+                if (link_key in rule["links"] and dst_id in entities and dst_id != src_id
+                        and entities[dst_id]["status"] in rule["target_statuses"]):
+                    errors.append(f"{rel}: Cannot be '{status}' while its {link_key} '{dst_id}' is "
+                                  f"'{entities[dst_id]['status']}'.")
 
         rule = rules.get("unresolved_blockers")
         if rule and status in rule["source_statuses"]:

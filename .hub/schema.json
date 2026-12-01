@@ -1784,7 +1784,7 @@
     }
   },
   "x-hub": {
-    "version": 9,
+    "version": 10,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -2390,6 +2390,21 @@
         "resolved_statuses": [
           "resolved",
           "accepted"
+        ]
+      },
+      "upstream_must_be_live": {
+        "description": "Approval flows top-down: an approved or ready entity cannot sit under, or implement, an entity that is still draft or in review.",
+        "source_statuses": [
+          "approved",
+          "ready"
+        ],
+        "links": [
+          "parent",
+          "implements"
+        ],
+        "target_statuses": [
+          "draft",
+          "in_review"
         ]
       },
       "no_dependency_on_inactive": {

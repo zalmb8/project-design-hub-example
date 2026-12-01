@@ -155,7 +155,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 9,
+    "version": 10,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
@@ -185,6 +185,10 @@ schema = {
       "unresolved_blockers": {
         "description": "An entity cannot be approved, ready or in progress while any blocked_by target is still unresolved.",
         "source_statuses": ["approved","ready","in_progress"], "resolved_statuses": ["resolved","accepted"]},
+      "upstream_must_be_live": {
+        "description": "Approval flows top-down: an approved or ready entity cannot sit under, or implement, an entity that is still draft or in review.",
+        "source_statuses": ["approved","ready"], "links": ["parent","implements"],
+        "target_statuses": ["draft","in_review"]},
       "no_dependency_on_inactive": {
         "description": "An approved or ready entity cannot depend on an inactive (retired or rejected) entity.",
         "source_statuses": ["approved","ready"],

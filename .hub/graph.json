@@ -1,5 +1,21 @@
 {
   "entities": {
+    "ADR-001": {
+      "id": "ADR-001",
+      "type": "adr",
+      "title": "Use PostgreSQL for Billing Ledger Persistence",
+      "altitude": "logical",
+      "status": "accepted",
+      "owner": "@handle",
+      "updated": "2026-11-30",
+      "path": "design/governance/decisions/ADR-001-use-postgresql-for-billing-ledger-persistence.md",
+      "links": {},
+      "reverse_links": {
+        "governs": [
+          "CMP-001"
+        ]
+      }
+    },
     "CMP-001": {
       "id": "CMP-001",
       "type": "cmp",
@@ -14,7 +30,8 @@
           "SYS-001"
         ],
         "governed_by": [
-          "NFR-001"
+          "NFR-001",
+          "ADR-001"
         ]
       },
       "reverse_links": {
@@ -130,7 +147,7 @@
       "type": "sys",
       "title": "System Context",
       "altitude": "context",
-      "status": "draft",
+      "status": "approved",
       "owner": "@handle",
       "updated": "2026-11-30",
       "path": "design/01-context/system-context.md",

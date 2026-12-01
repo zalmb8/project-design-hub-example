@@ -8,7 +8,7 @@ owner: "@handle"
 updated: 2026-11-30
 links:
   parent: [SYS-001]
-  governed_by: [NFR-001]
+  governed_by: [NFR-001, ADR-001]
 ---
 
 # CMP-001: Billing Service
