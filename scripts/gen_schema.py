@@ -17,9 +17,10 @@ STATUS_SETS = {
   "logical":    ["draft","in_review","approved","superseded"],
   "execution":  ["draft","ready","in_progress","done","blocked"],
   "governance": ["open","in_review","accepted","rejected","resolved","superseded"],
+  "review":     ["open","resolved"],
 }
 INACTIVE = {"foundation": ["deprecated"], "context": ["superseded"], "logical": ["superseded"],
-            "execution": [], "governance": ["rejected","superseded"]}
+            "execution": [], "governance": ["rejected","superseded"], "review": []}
 ALTITUDES = ["foundation","context","logical","execution"]
 
 # prefix: (type value, name, status set, altitude or None for governance, path)
@@ -40,7 +41,7 @@ TYPES = {
   "RFC": ("rfc","Proposal","governance",None,"design/governance/proposals"),
   "ADR": ("adr","Architecture decision record","governance",None,"design/governance/decisions"),
   "ASM": ("asm","Assumption","governance",None,"design/governance/assumptions"),
-  "REV": ("rev","Review","governance",None,"design/governance/reviews"),
+  "REV": ("rev","Review","review",None,"design/governance/reviews"),
 }
 ALL = list(TYPES)
 DESIGN = ["NFR","SYS","ACT","EXT","FLW","CMP","CTR","DOM","EPC","STR","VER"]
@@ -75,6 +76,7 @@ SCALAR_SAME_TYPE = {
   "supersedes": "The older entity of the same type that this one replaces (newer points to older).",
 }
 EXACTLY_ONE_PARENT = ["STR"]
+REVIEW_VERDICTS = ["approved","changes_requested","blocked"]
 
 def id_pattern(prefixes):
     return "^(" + "|".join(prefixes) + ")-" + NUM + "$"
@@ -97,7 +99,8 @@ for p, (tval, name, sset, alt, path) in TYPES.items():
     if p != "SYS":
         for link, desc in SCALAR_SAME_TYPE.items():
             links[link] = {"description": desc, "type": ["string","null"], "pattern": id_pattern([p])}
-    links_schema = {"type": "object", "properties": links, "additionalProperties": False}
+    # null = a bare "links:" whose keys are all commented out, which templates rely on.
+    links_schema = {"type": ["object","null"], "properties": links, "additionalProperties": False}
     ent = {"title": name, "properties": {
         "type": {"const": tval},
         "altitude": {"const": alt} if alt else {"enum": ALTITUDES, "description": "The altitude this governance item works at."},
@@ -108,14 +111,19 @@ for p, (tval, name, sset, alt, path) in TYPES.items():
         req_links.append("parent")
     if "blocked" in STATUS_SETS[sset]:
         conds.append({"if": {"properties": {"status": {"const": "blocked"}}, "required": ["status"]},
-                      "then": {"required": ["links"], "properties": {"links": {"required": ["blocked_by"]}}}})
+                      "then": {"required": ["links"], "properties": {"links": {"type": "object", "required": ["blocked_by"]}}}})
     if req_links:
+        links_schema["type"] = "object"  # a null links would skip the required check
         links_schema["required"] = req_links
         ent["required"] = ["links"]
     if conds:
         ent["allOf"] = conds
     if p == "SYS":
         ent["properties"]["id"] = {"const": "SYS-001"}
+    if p == "REV":
+        ent["properties"]["verdict"] = {"description": "Outcome of the review. status says whether it is still open.",
+                                        "enum": REVIEW_VERDICTS}
+        ent["required"] = ent.get("required", []) + ["verdict"]
     if p == "CTR":
         ent["properties"]["spec"] = {"description": "Path, relative to this file, of the OpenAPI or AsyncAPI document this contract describes.",
                                      "type": "string", "pattern": "^[A-Za-z0-9._/-]+\\.(ya?ml|json)$"}
@@ -136,14 +144,14 @@ schema = {
     "status": {"type": "string"},
     "owner": {"type": "string", "pattern": "^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$"},
     "updated": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
-    "links": {"type": "object"},
+    "links": {"type": ["object","null"]},
   },
   "allOf": [{"if": {"properties": {"id": {"pattern": f"^{p}-"}}, "required": ["id"]},
              "then": {"$ref": f"#/$defs/entity/{p}"}} for p in TYPES],
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 3,
+    "version": 4,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},

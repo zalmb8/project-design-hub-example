@@ -64,7 +64,10 @@
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     },
     "links": {
-      "type": "object"
+      "type": [
+        "object",
+        "null"
+      ]
     }
   },
   "allOf": [
@@ -368,6 +371,12 @@
           "resolved",
           "superseded"
         ]
+      },
+      "review": {
+        "enum": [
+          "open",
+          "resolved"
+        ]
       }
     },
     "entity": {
@@ -384,7 +393,10 @@
             "$ref": "#/$defs/status/foundation"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "governed_by": {
                 "description": "Guardrails and decisions this entity must respect.",
@@ -452,7 +464,10 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "governed_by": {
                 "description": "Guardrails and decisions this entity must respect.",
@@ -515,7 +530,10 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -594,7 +612,10 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -683,7 +704,10 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -772,7 +796,10 @@
             "$ref": "#/$defs/status/logical"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -871,7 +898,10 @@
             "$ref": "#/$defs/status/logical"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -955,7 +985,10 @@
             "$ref": "#/$defs/status/logical"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -1034,7 +1067,10 @@
             "$ref": "#/$defs/status/execution"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "implements": {
                 "description": "Execution work builds or changes this logical entity.",
@@ -1116,6 +1152,7 @@
               ],
               "properties": {
                 "links": {
+                  "type": "object",
                   "required": [
                     "blocked_by"
                   ]
@@ -1237,6 +1274,7 @@
               ],
               "properties": {
                 "links": {
+                  "type": "object",
                   "required": [
                     "blocked_by"
                   ]
@@ -1259,7 +1297,10 @@
             "$ref": "#/$defs/status/execution"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -1332,6 +1373,7 @@
               ],
               "properties": {
                 "links": {
+                  "type": "object",
                   "required": [
                     "blocked_by"
                   ]
@@ -1360,7 +1402,10 @@
             "$ref": "#/$defs/status/governance"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1414,7 +1459,10 @@
             "$ref": "#/$defs/status/governance"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1468,7 +1516,10 @@
             "$ref": "#/$defs/status/governance"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "blocked_by": {
                 "description": "Open questions or spikes that must close before this can proceed.",
@@ -1532,7 +1583,10 @@
             "$ref": "#/$defs/status/governance"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "blocked_by": {
                 "description": "Open questions or spikes that must close before this can proceed.",
@@ -1596,7 +1650,10 @@
             "$ref": "#/$defs/status/governance"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1647,10 +1704,13 @@
             "description": "The altitude this governance item works at."
           },
           "status": {
-            "$ref": "#/$defs/status/governance"
+            "$ref": "#/$defs/status/review"
           },
           "links": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1682,13 +1742,24 @@
               }
             },
             "additionalProperties": false
+          },
+          "verdict": {
+            "description": "Outcome of the review. status says whether it is still open.",
+            "enum": [
+              "approved",
+              "changes_requested",
+              "blocked"
+            ]
           }
-        }
+        },
+        "required": [
+          "verdict"
+        ]
       }
     }
   },
   "x-hub": {
-    "version": 3,
+    "version": 4,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -1754,6 +1825,13 @@
           "rejected",
           "superseded"
         ]
+      },
+      "review": {
+        "statuses": [
+          "open",
+          "resolved"
+        ],
+        "inactive": []
       }
     },
     "types": {
@@ -1873,7 +1951,7 @@
       "REV": {
         "type": "rev",
         "name": "Review",
-        "status_set": "governance",
+        "status_set": "review",
         "altitude": "any",
         "path": "design/governance/reviews"
       }
