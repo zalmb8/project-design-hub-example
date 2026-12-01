@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Check .hub/schema.json against valid and invalid frontmatter samples.
+
+Needs the jsonschema package. Run: python3 tests/test_schema.py [path/to/schema.json]
+Exits 1 if any case does not give the expected result.
+"""
+import json, sys
+from pathlib import Path
+from jsonschema import Draft202012Validator
+
+path = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / ".hub" / "schema.json"
+s = json.load(open(path)); Draft202012Validator.check_schema(s); v = Draft202012Validator(s)
+def e(i, t, alt, st, links=None, **kw):
+    d = {"id": i, "type": t, "title": "T", "altitude": alt, "status": st, "owner": "@zach", "updated": "2026-11-30"}
+    if links is not None: d["links"] = links
+    d.update(kw); return d
+cases = [
+ (True,  "valid story", e("STR-001","str","execution","ready",{"parent":["EPC-001"],"implements":["CTR-001"],"governed_by":["NFR-001","ADR-001"],"verified_by":["VER-001"]})),
+ (False, "story without parent", e("STR-002","str","execution","ready",{"implements":["CMP-001"]})),
+ (False, "story with no links", e("STR-002","str","execution","ready")),
+ (False, "story with two parents", e("STR-003","str","execution","ready",{"parent":["EPC-001","EPC-002"]})),
+ (False, "story parent is a component", e("STR-004","str","execution","ready",{"parent":["CMP-001"]})),
+ (False, "story uses affects", e("STR-005","str","execution","ready",{"parent":["EPC-001"],"affects":["CMP-001"]})),
+ (False, "empty list left in", e("STR-006","str","execution","ready",{"parent":["EPC-001"],"implements":[]})),
+ (False, "type does not match id", e("STR-007","epc","execution","ready",{"parent":["EPC-001"]})),
+ (False, "altitude does not match type", e("CMP-001","cmp","context","draft")),
+ (True,  "component under system", e("CMP-001","cmp","logical","approved",{"parent":["SYS-001"],"exposes":["CTR-001"],"consumes":["EXT-001","CTR-002"]})),
+ (False, "blocked without blocker", e("EPC-001","epc","execution","blocked")),
+ (True,  "blocked with blocker", e("EPC-001","epc","execution","blocked",{"blocked_by":["QST-001"]})),
+ (True,  "superseded status alone (successor checked across files)", e("ADR-001","adr","logical","superseded")),
+ (False, "superseded_by no longer allowed", e("ADR-001","adr","logical","superseded",{"superseded_by":"ADR-002"})),
+ (False, "supersedes a different type", e("ADR-002","adr","logical","accepted",{"supersedes":"RFC-001"})),
+ (True,  "null supersedes allowed", e("ADR-002","adr","logical","accepted",{"supersedes":None,"answers":["QST-001"],"informed_by":["SPK-001","RFC-001"]})),
+ (False, "ADR cannot use affects", e("ADR-004","adr","logical","accepted",{"affects":["CMP-001"]})),
+ (True,  "question affects a story", e("QST-001","qst","execution","open",{"affects":["STR-001"]})),
+ (True,  "assumption affects a component", e("ASM-001","asm","context","open",{"affects":["CMP-001"]})),
+ (True,  "proposal answers a question", e("RFC-001","rfc","logical","in_review",{"answers":["QST-001"]})),
+ (False, "story cannot answer", e("STR-008","str","execution","done",{"parent":["EPC-001"],"answers":["QST-001"]})),
+ (False, "answers must target a question", e("SPK-001","spk","logical","resolved",{"answers":["ADR-001"]})),
+ (True,  "governance at any altitude", e("REV-001","rev","logical","open",{"affects":["CMP-001"]})),
+ (False, "governance altitude 'governance'", e("REV-001","rev","governance","open")),
+ (False, "status from wrong set", e("ACT-001","act","context","done")),
+ (False, "owner without @", e("ACT-001","act","context","draft",owner="zach")),
+ (True,  "team owner", e("ACT-001","act","context","draft",owner="@acme/platform")),
+ (False, "missing updated", {k:v for k,v in e("ACT-001","act","context","draft").items() if k!="updated"}),
+ (False, "second system context", e("SYS-002","sys","context","draft")),
+ (True,  "contract with spec", e("CTR-001","ctr","logical","draft",{"parent":["SYS-001"]},spec="CTR-001-invoice-api.openapi.yaml")),
+ (False, "spec on non-contract", e("CMP-002","cmp","logical","draft",spec="a.yaml")),
+ (False, "unknown field", e("ADR-003","adr","logical","open",priority="high")),
+ (False, "reviewed_by no longer exists", e("CMP-003","cmp","logical","draft",{"reviewed_by":["REV-001"]})),
+ (True,  "domain model under component", e("DOM-001","dom","logical","draft",{"parent":["CMP-001"]})),
+ (True,  "domain model under system", e("DOM-002","dom","logical","draft",{"parent":["SYS-001"]})),
+ (False, "contract under component", e("CTR-002","ctr","logical","draft",{"parent":["CMP-001"]})),
+ (False, "verification under story", e("VER-001","ver","execution","draft",{"parent":["STR-001"]})),
+]
+fails = 0
+for want, name, doc in cases:
+    errs = list(v.iter_errors(doc)); ok = not errs; bad = ok != want; fails += bad
+    print(f"{'FAIL' if bad else 'PASS'}  {'valid  ' if want else 'invalid'}  {name}" + ("" if ok else f"  -> {errs[0].message[:75]}"))
+print(f"\n{len(cases)-fails}/{len(cases)} as expected")
+sys.exit(1 if fails else 0)

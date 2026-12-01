@@ -1,0 +1,2245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:design-hub:entity-frontmatter",
+  "title": "Design hub entity frontmatter",
+  "description": "Validates the YAML frontmatter of every entity file under design/. The ID prefix selects the entity rules. Links are stored one way only. Rules that need more than one file live under x-hub and are checked by the hub's graph check. Load YAML dates as strings (or serialize them to ISO strings) before validating.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "title",
+    "altitude",
+    "status",
+    "owner",
+    "updated"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER|QST|SPK|RFC|ADR|ASM|REV)-[0-9]{3,}$"
+    },
+    "type": {
+      "enum": [
+        "nfr",
+        "sys",
+        "act",
+        "ext",
+        "flw",
+        "cmp",
+        "ctr",
+        "dom",
+        "epc",
+        "str",
+        "ver",
+        "qst",
+        "spk",
+        "rfc",
+        "adr",
+        "asm",
+        "rev"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "altitude": {
+      "enum": [
+        "foundation",
+        "context",
+        "logical",
+        "execution"
+      ]
+    },
+    "status": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$"
+    },
+    "updated": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "links": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^NFR-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/NFR"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^SYS-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/SYS"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^ACT-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/ACT"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^EXT-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/EXT"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^FLW-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/FLW"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^CMP-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/CMP"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^CTR-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/CTR"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^DOM-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/DOM"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^EPC-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/EPC"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^STR-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/STR"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^VER-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/VER"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^QST-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/QST"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^SPK-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/SPK"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^RFC-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/RFC"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^ADR-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/ADR"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^ASM-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/ASM"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "pattern": "^REV-"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/entity/REV"
+      }
+    }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "status": {
+      "foundation": {
+        "enum": [
+          "draft",
+          "active",
+          "deprecated"
+        ]
+      },
+      "context": {
+        "enum": [
+          "draft",
+          "in_review",
+          "approved",
+          "superseded"
+        ]
+      },
+      "logical": {
+        "enum": [
+          "draft",
+          "in_review",
+          "approved",
+          "superseded"
+        ]
+      },
+      "execution": {
+        "enum": [
+          "draft",
+          "ready",
+          "in_progress",
+          "done",
+          "blocked"
+        ]
+      },
+      "governance": {
+        "enum": [
+          "open",
+          "in_review",
+          "accepted",
+          "rejected",
+          "resolved",
+          "superseded"
+        ]
+      }
+    },
+    "entity": {
+      "NFR": {
+        "title": "Non-functional requirement",
+        "properties": {
+          "type": {
+            "const": "nfr"
+          },
+          "altitude": {
+            "const": "foundation"
+          },
+          "status": {
+            "$ref": "#/$defs/status/foundation"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(NFR)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "SYS": {
+        "title": "System context",
+        "properties": {
+          "type": {
+            "const": "sys"
+          },
+          "altitude": {
+            "const": "context"
+          },
+          "status": {
+            "$ref": "#/$defs/status/context"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "id": {
+            "const": "SYS-001"
+          }
+        }
+      },
+      "ACT": {
+        "title": "Actor",
+        "properties": {
+          "type": {
+            "const": "act"
+          },
+          "altitude": {
+            "const": "context"
+          },
+          "status": {
+            "$ref": "#/$defs/status/context"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SYS)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(ACT)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "EXT": {
+        "title": "External dependency",
+        "properties": {
+          "type": {
+            "const": "ext"
+          },
+          "altitude": {
+            "const": "context"
+          },
+          "status": {
+            "$ref": "#/$defs/status/context"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SYS)-[0-9]{3,}$"
+                }
+              },
+              "exposes": {
+                "description": "Outbound contracts this entity provides.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CTR)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(EXT)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "FLW": {
+        "title": "Flow",
+        "properties": {
+          "type": {
+            "const": "flw"
+          },
+          "altitude": {
+            "const": "context"
+          },
+          "status": {
+            "$ref": "#/$defs/status/context"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SYS)-[0-9]{3,}$"
+                }
+              },
+              "consumes": {
+                "description": "Inbound contracts or external dependencies this entity uses.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CTR|EXT)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(FLW)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "CMP": {
+        "title": "Component",
+        "properties": {
+          "type": {
+            "const": "cmp"
+          },
+          "altitude": {
+            "const": "logical"
+          },
+          "status": {
+            "$ref": "#/$defs/status/logical"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SYS|CMP)-[0-9]{3,}$"
+                }
+              },
+              "consumes": {
+                "description": "Inbound contracts or external dependencies this entity uses.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CTR|EXT)-[0-9]{3,}$"
+                }
+              },
+              "exposes": {
+                "description": "Outbound contracts this entity provides.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CTR)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(CMP)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "CTR": {
+        "title": "Contract",
+        "properties": {
+          "type": {
+            "const": "ctr"
+          },
+          "altitude": {
+            "const": "logical"
+          },
+          "status": {
+            "$ref": "#/$defs/status/logical"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SYS)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(CTR)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "spec": {
+            "description": "Path, relative to this file, of the OpenAPI or AsyncAPI document this contract describes.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._/-]+\\.(ya?ml|json)$"
+          }
+        }
+      },
+      "DOM": {
+        "title": "Domain model",
+        "properties": {
+          "type": {
+            "const": "dom"
+          },
+          "altitude": {
+            "const": "logical"
+          },
+          "status": {
+            "$ref": "#/$defs/status/logical"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CMP|SYS)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(DOM)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "EPC": {
+        "title": "Epic",
+        "properties": {
+          "type": {
+            "const": "epc"
+          },
+          "altitude": {
+            "const": "execution"
+          },
+          "status": {
+            "$ref": "#/$defs/status/execution"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "implements": {
+                "description": "Execution work builds or changes this logical entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CMP|CTR|DOM)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(EPC)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "blocked"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "links"
+              ],
+              "properties": {
+                "links": {
+                  "required": [
+                    "blocked_by"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "STR": {
+        "title": "Story",
+        "properties": {
+          "type": {
+            "const": "str"
+          },
+          "altitude": {
+            "const": "execution"
+          },
+          "status": {
+            "$ref": "#/$defs/status/execution"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(EPC)-[0-9]{3,}$"
+                }
+              },
+              "implements": {
+                "description": "Execution work builds or changes this logical entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(CMP|CTR|DOM)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "verified_by": {
+                "description": "Verification specs that check this entity.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(VER)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(STR)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "blocked"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "links"
+              ],
+              "properties": {
+                "links": {
+                  "required": [
+                    "blocked_by"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "VER": {
+        "title": "Verification",
+        "properties": {
+          "type": {
+            "const": "ver"
+          },
+          "altitude": {
+            "const": "execution"
+          },
+          "status": {
+            "$ref": "#/$defs/status/execution"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "description": "Upward hierarchy: the one node this entity sits under.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(EPC)-[0-9]{3,}$"
+                }
+              },
+              "governed_by": {
+                "description": "Guardrails and decisions this entity must respect.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|ADR)-[0-9]{3,}$"
+                }
+              },
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(VER)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "blocked"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "links"
+              ],
+              "properties": {
+                "links": {
+                  "required": [
+                    "blocked_by"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "QST": {
+        "title": "Question",
+        "properties": {
+          "type": {
+            "const": "qst"
+          },
+          "altitude": {
+            "enum": [
+              "foundation",
+              "context",
+              "logical",
+              "execution"
+            ],
+            "description": "The altitude this governance item works at."
+          },
+          "status": {
+            "$ref": "#/$defs/status/governance"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "affects": {
+                "description": "Design nodes a review, question or assumption targets.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(QST)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "SPK": {
+        "title": "Spike (research)",
+        "properties": {
+          "type": {
+            "const": "spk"
+          },
+          "altitude": {
+            "enum": [
+              "foundation",
+              "context",
+              "logical",
+              "execution"
+            ],
+            "description": "The altitude this governance item works at."
+          },
+          "status": {
+            "$ref": "#/$defs/status/governance"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "answers": {
+                "description": "Open questions this entity closes.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(SPK)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "RFC": {
+        "title": "Proposal",
+        "properties": {
+          "type": {
+            "const": "rfc"
+          },
+          "altitude": {
+            "enum": [
+              "foundation",
+              "context",
+              "logical",
+              "execution"
+            ],
+            "description": "The altitude this governance item works at."
+          },
+          "status": {
+            "$ref": "#/$defs/status/governance"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "answers": {
+                "description": "Open questions this entity closes.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(RFC)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "ADR": {
+        "title": "Architecture decision record",
+        "properties": {
+          "type": {
+            "const": "adr"
+          },
+          "altitude": {
+            "enum": [
+              "foundation",
+              "context",
+              "logical",
+              "execution"
+            ],
+            "description": "The altitude this governance item works at."
+          },
+          "status": {
+            "$ref": "#/$defs/status/governance"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "blocked_by": {
+                "description": "Open questions or spikes that must close before this can proceed.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST|SPK)-[0-9]{3,}$"
+                }
+              },
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "answers": {
+                "description": "Open questions this entity closes.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(QST)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(ADR)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "ASM": {
+        "title": "Assumption",
+        "properties": {
+          "type": {
+            "const": "asm"
+          },
+          "altitude": {
+            "enum": [
+              "foundation",
+              "context",
+              "logical",
+              "execution"
+            ],
+            "description": "The altitude this governance item works at."
+          },
+          "status": {
+            "$ref": "#/$defs/status/governance"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "affects": {
+                "description": "Design nodes a review, question or assumption targets.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(ASM)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "REV": {
+        "title": "Review",
+        "properties": {
+          "type": {
+            "const": "rev"
+          },
+          "altitude": {
+            "enum": [
+              "foundation",
+              "context",
+              "logical",
+              "execution"
+            ],
+            "description": "The altitude this governance item works at."
+          },
+          "status": {
+            "$ref": "#/$defs/status/governance"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "informed_by": {
+                "description": "Research, proposals and assumptions this entity draws on.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                }
+              },
+              "affects": {
+                "description": "Design nodes a review, question or assumption targets.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER)-[0-9]{3,}$"
+                }
+              },
+              "supersedes": {
+                "description": "The older entity of the same type that this one replaces (newer points to older).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(REV)-[0-9]{3,}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  },
+  "x-hub": {
+    "version": 3,
+    "id": {
+      "format": "{prefix}-{number}",
+      "number_width": 3,
+      "allocation": "next unused number per prefix; numbers are never reused, even after deletion"
+    },
+    "filename": {
+      "pattern": "{id}-{slug}.md",
+      "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "status_sets": {
+      "foundation": {
+        "statuses": [
+          "draft",
+          "active",
+          "deprecated"
+        ],
+        "inactive": [
+          "deprecated"
+        ]
+      },
+      "context": {
+        "statuses": [
+          "draft",
+          "in_review",
+          "approved",
+          "superseded"
+        ],
+        "inactive": [
+          "superseded"
+        ]
+      },
+      "logical": {
+        "statuses": [
+          "draft",
+          "in_review",
+          "approved",
+          "superseded"
+        ],
+        "inactive": [
+          "superseded"
+        ]
+      },
+      "execution": {
+        "statuses": [
+          "draft",
+          "ready",
+          "in_progress",
+          "done",
+          "blocked"
+        ],
+        "inactive": []
+      },
+      "governance": {
+        "statuses": [
+          "open",
+          "in_review",
+          "accepted",
+          "rejected",
+          "resolved",
+          "superseded"
+        ],
+        "inactive": [
+          "rejected",
+          "superseded"
+        ]
+      }
+    },
+    "types": {
+      "NFR": {
+        "type": "nfr",
+        "name": "Non-functional requirement",
+        "status_set": "foundation",
+        "altitude": "foundation",
+        "path": "design/00-foundations/guardrails"
+      },
+      "SYS": {
+        "type": "sys",
+        "name": "System context",
+        "status_set": "context",
+        "altitude": "context",
+        "file": "design/01-context/system-context.md",
+        "singleton": true
+      },
+      "ACT": {
+        "type": "act",
+        "name": "Actor",
+        "status_set": "context",
+        "altitude": "context",
+        "path": "design/01-context/actors"
+      },
+      "EXT": {
+        "type": "ext",
+        "name": "External dependency",
+        "status_set": "context",
+        "altitude": "context",
+        "path": "design/01-context/external-dependencies"
+      },
+      "FLW": {
+        "type": "flw",
+        "name": "Flow",
+        "status_set": "context",
+        "altitude": "context",
+        "path": "design/01-context/flows"
+      },
+      "CMP": {
+        "type": "cmp",
+        "name": "Component",
+        "status_set": "logical",
+        "altitude": "logical",
+        "path": "design/02-logical/components"
+      },
+      "CTR": {
+        "type": "ctr",
+        "name": "Contract",
+        "status_set": "logical",
+        "altitude": "logical",
+        "path": "design/02-logical/contracts"
+      },
+      "DOM": {
+        "type": "dom",
+        "name": "Domain model",
+        "status_set": "logical",
+        "altitude": "logical",
+        "path": "design/02-logical/domain-models"
+      },
+      "EPC": {
+        "type": "epc",
+        "name": "Epic",
+        "status_set": "execution",
+        "altitude": "execution",
+        "path": "design/03-execution/epics"
+      },
+      "STR": {
+        "type": "str",
+        "name": "Story",
+        "status_set": "execution",
+        "altitude": "execution",
+        "path": "design/03-execution/stories"
+      },
+      "VER": {
+        "type": "ver",
+        "name": "Verification",
+        "status_set": "execution",
+        "altitude": "execution",
+        "path": "design/03-execution/verification"
+      },
+      "QST": {
+        "type": "qst",
+        "name": "Question",
+        "status_set": "governance",
+        "altitude": "any",
+        "path": "design/governance/questions"
+      },
+      "SPK": {
+        "type": "spk",
+        "name": "Spike (research)",
+        "status_set": "governance",
+        "altitude": "any",
+        "path": "design/governance/research"
+      },
+      "RFC": {
+        "type": "rfc",
+        "name": "Proposal",
+        "status_set": "governance",
+        "altitude": "any",
+        "path": "design/governance/proposals"
+      },
+      "ADR": {
+        "type": "adr",
+        "name": "Architecture decision record",
+        "status_set": "governance",
+        "altitude": "any",
+        "path": "design/governance/decisions"
+      },
+      "ASM": {
+        "type": "asm",
+        "name": "Assumption",
+        "status_set": "governance",
+        "altitude": "any",
+        "path": "design/governance/assumptions"
+      },
+      "REV": {
+        "type": "rev",
+        "name": "Review",
+        "status_set": "governance",
+        "altitude": "any",
+        "path": "design/governance/reviews"
+      }
+    },
+    "exempt_files": [
+      "design/00-foundations/glossary.md",
+      "design/01-context/conceptual-domain.md"
+    ],
+    "contract_specs": {
+      "rule": "An OpenAPI or AsyncAPI document sits beside its CTR markdown file with the same basename, e.g. CTR-001-invoice-api.md and CTR-001-invoice-api.openapi.yaml. The .md file carries the frontmatter and names the document in spec.",
+      "extensions": [
+        ".openapi.yaml",
+        ".openapi.yml",
+        ".openapi.json",
+        ".asyncapi.yaml",
+        ".asyncapi.yml",
+        ".asyncapi.json"
+      ]
+    },
+    "links": {
+      "storage": "one-way only; reverse edges are derived by tooling, never written by hand",
+      "rules": {
+        "parent": {
+          "ACT": [
+            "SYS"
+          ],
+          "EXT": [
+            "SYS"
+          ],
+          "FLW": [
+            "SYS"
+          ],
+          "CMP": [
+            "SYS",
+            "CMP"
+          ],
+          "CTR": [
+            "SYS"
+          ],
+          "DOM": [
+            "CMP",
+            "SYS"
+          ],
+          "STR": [
+            "EPC"
+          ],
+          "VER": [
+            "EPC"
+          ]
+        },
+        "implements": {
+          "EPC": [
+            "CMP",
+            "CTR",
+            "DOM"
+          ],
+          "STR": [
+            "CMP",
+            "CTR",
+            "DOM"
+          ]
+        },
+        "consumes": {
+          "FLW": [
+            "CTR",
+            "EXT"
+          ],
+          "CMP": [
+            "CTR",
+            "EXT"
+          ]
+        },
+        "exposes": {
+          "EXT": [
+            "CTR"
+          ],
+          "CMP": [
+            "CTR"
+          ]
+        },
+        "governed_by": {
+          "NFR": [
+            "NFR",
+            "ADR"
+          ],
+          "SYS": [
+            "NFR",
+            "ADR"
+          ],
+          "ACT": [
+            "NFR",
+            "ADR"
+          ],
+          "EXT": [
+            "NFR",
+            "ADR"
+          ],
+          "FLW": [
+            "NFR",
+            "ADR"
+          ],
+          "CMP": [
+            "NFR",
+            "ADR"
+          ],
+          "CTR": [
+            "NFR",
+            "ADR"
+          ],
+          "DOM": [
+            "NFR",
+            "ADR"
+          ],
+          "EPC": [
+            "NFR",
+            "ADR"
+          ],
+          "STR": [
+            "NFR",
+            "ADR"
+          ],
+          "VER": [
+            "NFR",
+            "ADR"
+          ]
+        },
+        "verified_by": {
+          "NFR": [
+            "VER"
+          ],
+          "SYS": [
+            "VER"
+          ],
+          "ACT": [
+            "VER"
+          ],
+          "EXT": [
+            "VER"
+          ],
+          "FLW": [
+            "VER"
+          ],
+          "CMP": [
+            "VER"
+          ],
+          "CTR": [
+            "VER"
+          ],
+          "DOM": [
+            "VER"
+          ],
+          "EPC": [
+            "VER"
+          ],
+          "STR": [
+            "VER"
+          ]
+        },
+        "blocked_by": {
+          "NFR": [
+            "QST",
+            "SPK"
+          ],
+          "SYS": [
+            "QST",
+            "SPK"
+          ],
+          "ACT": [
+            "QST",
+            "SPK"
+          ],
+          "EXT": [
+            "QST",
+            "SPK"
+          ],
+          "FLW": [
+            "QST",
+            "SPK"
+          ],
+          "CMP": [
+            "QST",
+            "SPK"
+          ],
+          "CTR": [
+            "QST",
+            "SPK"
+          ],
+          "DOM": [
+            "QST",
+            "SPK"
+          ],
+          "EPC": [
+            "QST",
+            "SPK"
+          ],
+          "STR": [
+            "QST",
+            "SPK"
+          ],
+          "VER": [
+            "QST",
+            "SPK"
+          ],
+          "RFC": [
+            "QST",
+            "SPK"
+          ],
+          "ADR": [
+            "QST",
+            "SPK"
+          ]
+        },
+        "informed_by": {
+          "NFR": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "SYS": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "ACT": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "EXT": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "FLW": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "CMP": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "CTR": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "DOM": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "EPC": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "STR": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "VER": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "QST": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "SPK": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "RFC": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "ADR": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "ASM": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ],
+          "REV": [
+            "SPK",
+            "RFC",
+            "ASM"
+          ]
+        },
+        "answers": {
+          "ADR": [
+            "QST"
+          ],
+          "SPK": [
+            "QST"
+          ],
+          "RFC": [
+            "QST"
+          ]
+        },
+        "affects": {
+          "REV": [
+            "NFR",
+            "SYS",
+            "ACT",
+            "EXT",
+            "FLW",
+            "CMP",
+            "CTR",
+            "DOM",
+            "EPC",
+            "STR",
+            "VER"
+          ],
+          "QST": [
+            "NFR",
+            "SYS",
+            "ACT",
+            "EXT",
+            "FLW",
+            "CMP",
+            "CTR",
+            "DOM",
+            "EPC",
+            "STR",
+            "VER"
+          ],
+          "ASM": [
+            "NFR",
+            "SYS",
+            "ACT",
+            "EXT",
+            "FLW",
+            "CMP",
+            "CTR",
+            "DOM",
+            "EPC",
+            "STR",
+            "VER"
+          ]
+        },
+        "supersedes": "same type as source"
+      }
+    },
+    "graph_rules": {
+      "targets_must_exist": true,
+      "no_self_links": true,
+      "no_parent_cycles": true,
+      "superseded_status_requires_inbound": "supersedes",
+      "max_inbound": {
+        "supersedes": 1
+      },
+      "warn_on_link_to_inactive": true,
+      "file_must_match_type_path": true,
+      "id_must_match_filename": true,
+      "spec_file_must_exist": true
+    }
+  }
+}
