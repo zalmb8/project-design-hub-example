@@ -1,4 +1,5 @@
-PYTHON ?= python3
+# Use this checkout's .venv when it exists (the Orca setup script creates one per worktree).
+PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 .PHONY: validate index test check new
 
