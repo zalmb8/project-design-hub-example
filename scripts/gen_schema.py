@@ -15,13 +15,13 @@ STATUS_SETS = {
   "foundation": ["draft","active","deprecated"],
   "context":    ["draft","in_review","approved","superseded"],
   "logical":    ["draft","in_review","approved","superseded"],
-  "execution":  ["draft","ready","in_progress","done","blocked"],
+  "execution":  ["draft","ready","in_progress","done","blocked","superseded"],
   "governance": ["open","in_review","accepted","rejected","resolved","superseded"],
   "review":     ["open","resolved"],
   "question":   ["open","resolved","superseded"],
 }
 INACTIVE = {"foundation": ["deprecated"], "context": ["superseded"], "logical": ["superseded"],
-            "execution": [], "governance": ["rejected","superseded"], "review": [], "question": ["superseded"]}
+            "execution": ["superseded"], "governance": ["rejected","superseded"], "review": [], "question": ["superseded"]}
 ALTITUDES = ["foundation","context","logical","execution"]
 
 # prefix: (type value, name, status set, altitude or None for governance, path)
@@ -154,7 +154,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 6,
+    "version": 7,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
@@ -176,6 +176,7 @@ schema = {
       "no_parent_cycles": True,
       "superseded_status_requires_inbound": "supersedes",
       "resolved_question_requires_inbound": "answers",
+      "blocking_reviews": "an open rev (status: open) with verdict changes_requested or blocked prevents each of its affects targets from being approved or ready",
       "max_inbound": {"supersedes": 1},
       "warn_on_link_to_inactive": True,
       "file_must_match_type_path": True,

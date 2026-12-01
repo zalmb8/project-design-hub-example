@@ -359,7 +359,8 @@
           "ready",
           "in_progress",
           "done",
-          "blocked"
+          "blocked",
+          "superseded"
         ]
       },
       "governance": {
@@ -1776,7 +1777,7 @@
     }
   },
   "x-hub": {
-    "version": 6,
+    "version": 7,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -1825,9 +1826,12 @@
           "ready",
           "in_progress",
           "done",
-          "blocked"
+          "blocked",
+          "superseded"
         ],
-        "inactive": []
+        "inactive": [
+          "superseded"
+        ]
       },
       "governance": {
         "statuses": [
@@ -2344,6 +2348,7 @@
       "no_parent_cycles": true,
       "superseded_status_requires_inbound": "supersedes",
       "resolved_question_requires_inbound": "answers",
+      "blocking_reviews": "an open rev (status: open) with verdict changes_requested or blocked prevents each of its affects targets from being approved or ready",
       "max_inbound": {
         "supersedes": 1
       },
