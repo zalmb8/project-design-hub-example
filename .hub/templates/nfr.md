@@ -7,6 +7,7 @@ status: draft
 owner: "@handle"
 updated: {{DATE}}
 links:
+  # verified_by: [VER-001]
   # informed_by: [SPK-001, RFC-001, ASM-001]
   # supersedes: NFR-000
 ---

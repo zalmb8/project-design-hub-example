@@ -377,6 +377,13 @@
           "open",
           "resolved"
         ]
+      },
+      "question": {
+        "enum": [
+          "open",
+          "resolved",
+          "superseded"
+        ]
       }
     },
     "entity": {
@@ -1399,7 +1406,7 @@
             "description": "The altitude this governance item works at."
           },
           "status": {
-            "$ref": "#/$defs/status/governance"
+            "$ref": "#/$defs/status/question"
           },
           "links": {
             "type": [
@@ -1759,7 +1766,7 @@
     }
   },
   "x-hub": {
-    "version": 4,
+    "version": 5,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -1832,6 +1839,16 @@
           "resolved"
         ],
         "inactive": []
+      },
+      "question": {
+        "statuses": [
+          "open",
+          "resolved",
+          "superseded"
+        ],
+        "inactive": [
+          "superseded"
+        ]
       }
     },
     "types": {
@@ -1916,7 +1933,7 @@
       "QST": {
         "type": "qst",
         "name": "Question",
-        "status_set": "governance",
+        "status_set": "question",
         "altitude": "any",
         "path": "design/governance/questions"
       },
@@ -2311,6 +2328,7 @@
       "no_self_links": true,
       "no_parent_cycles": true,
       "superseded_status_requires_inbound": "supersedes",
+      "resolved_question_requires_inbound": "answers",
       "max_inbound": {
         "supersedes": 1
       },

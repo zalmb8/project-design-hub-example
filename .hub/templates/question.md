@@ -26,5 +26,4 @@ links:
 
 ## Resolution
 <!-- Once resolved, link the answering ADR, SPK, or RFC via its `answers: [{{ID}}]` field and summarize the outcome here. -->
-- **Status:** Open
 - **Summary:**

@@ -18,9 +18,10 @@ STATUS_SETS = {
   "execution":  ["draft","ready","in_progress","done","blocked"],
   "governance": ["open","in_review","accepted","rejected","resolved","superseded"],
   "review":     ["open","resolved"],
+  "question":   ["open","resolved","superseded"],
 }
 INACTIVE = {"foundation": ["deprecated"], "context": ["superseded"], "logical": ["superseded"],
-            "execution": [], "governance": ["rejected","superseded"], "review": []}
+            "execution": [], "governance": ["rejected","superseded"], "review": [], "question": ["superseded"]}
 ALTITUDES = ["foundation","context","logical","execution"]
 
 # prefix: (type value, name, status set, altitude or None for governance, path)
@@ -36,7 +37,7 @@ TYPES = {
   "EPC": ("epc","Epic","execution","execution","design/03-execution/epics"),
   "STR": ("str","Story","execution","execution","design/03-execution/stories"),
   "VER": ("ver","Verification","execution","execution","design/03-execution/verification"),
-  "QST": ("qst","Question","governance",None,"design/governance/questions"),
+  "QST": ("qst","Question","question",None,"design/governance/questions"),
   "SPK": ("spk","Spike (research)","governance",None,"design/governance/research"),
   "RFC": ("rfc","Proposal","governance",None,"design/governance/proposals"),
   "ADR": ("adr","Architecture decision record","governance",None,"design/governance/decisions"),
@@ -151,7 +152,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 4,
+    "version": 5,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
@@ -172,6 +173,7 @@ schema = {
       "no_self_links": True,
       "no_parent_cycles": True,
       "superseded_status_requires_inbound": "supersedes",
+      "resolved_question_requires_inbound": "answers",
       "max_inbound": {"supersedes": 1},
       "warn_on_link_to_inactive": True,
       "file_must_match_type_path": True,

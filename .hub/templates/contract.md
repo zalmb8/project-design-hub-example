@@ -6,6 +6,7 @@ altitude: logical
 status: draft
 owner: "@handle"
 updated: {{DATE}}
+# spec: {{ID}}-<slug>.openapi.yaml
 links:
   parent: [SYS-001]
   # governed_by: [NFR-001, ADR-001]
