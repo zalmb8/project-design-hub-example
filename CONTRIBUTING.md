@@ -4,7 +4,7 @@ This guide covers the human-in-the-loop workflow for authoring designs, running 
 
 ## Core Principles
 
-1. **Design top-down:** Establish `01-context/` (`SYS`, `ACT`, `EXT`, `FLW`) before partitioning `02-logical/` (`CMP`, `CTR`, `DOM`), and approve logical designs before generating `03-execution/` (`EPC`, `STR`, `VER`).
+1. **Design top-down:** Establish `01-context/` (`SYS`, `ACT`, `EXT`, `FLW`) before partitioning `02-logical/` (`CMP`, `CTR`, `DOM`), and approve logical designs before generating `03-execution/` (`EPC`, `STR`, `VER`). CI enforces this (`upstream_must_be_live`): an `approved` or `ready` entity fails validation if its `parent` or `implements` target is still `draft` or `in_review`.
 2. **Frontmatter is the single source of truth:** Never duplicate `Target`, `Verdict`, or `Status` in the Markdown body.
 3. **One-way links only:** Store links on the owning side (see the link table in `AGENTS.md`). Never maintain bidirectional links by hand—tooling computes reverse lookups.
 4. **Protect approved designs:** Do not silently edit an `approved` 10,000' or 1,000' document to work around an execution-level ambiguity. Open a `QST`, `RFC`, or `REV` instead.

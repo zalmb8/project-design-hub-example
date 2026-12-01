@@ -36,6 +36,7 @@ Never treat unapproved or obsolete documents as authoritative truth.
 
 * **Blocking Reviews:** Any `rev` with `status: open` and `verdict: changes_requested` or `blocked` prevents its target (`links.affects`) from moving to `approved` or `ready`.
 * **Blocked Work:** A `str` is blocked, and must not be executed, when its `status` is `blocked` **or** any target in its `blocked_by` list is not yet `resolved` or `accepted`. Keep `blocked_by` links after the blocker closes; they are history, not an active block.
+* **Top-Down Approval (`upstream_must_be_live`):** An entity can only be `approved` or `ready` once everything it links to via `parent` or `implements` is past `draft` and `in_review`. Approve upstream first (e.g., `SYS-001` before `CMP-001`, `CMP-001` before an `EPC` that implements it).
 * **Retired Entities:** `nfr` retires as `deprecated` and `rev` closes as `resolved`. `SYS-001` is never retired; revise it in place. Every other type retires as `superseded`.
 
 ---
