@@ -27,7 +27,8 @@ Never treat unapproved or obsolete documents as authoritative truth.
 | Layer / Type | Authoritative Truth | Work in Progress | Do Not Use as Truth |
 | :--- | :--- | :--- | :--- |
 | **Foundations (`nfr`)** | `active` | `draft` | `deprecated` |
-| **Context & Logical (`sys`, `act`, `ext`, `flw`, `cmp`, `ctr`, `dom`)** | `approved` | `draft`, `in_review` | `superseded` |
+| **System Context (`sys`)** | `approved` | `draft`, `in_review` | — |
+| **Context & Logical (`act`, `ext`, `flw`, `cmp`, `ctr`, `dom`)** | `approved` | `draft`, `in_review` | `superseded` |
 | **Execution (`epc`, `str`, `ver`)** | `ready`, `in_progress`, `done` | `draft`, `blocked` | `superseded` |
 | **Governance (`spk`, `rfc`, `adr`, `asm`)** | `accepted`, `resolved` | `open`, `in_review` | `rejected`, `superseded` |
 | **Questions (`qst`)** | `resolved` | `open` | `superseded` |
@@ -35,7 +36,7 @@ Never treat unapproved or obsolete documents as authoritative truth.
 
 *   **Blocking Reviews:** Any `rev` with `status: open` and `verdict: changes_requested` or `blocked` prevents its target (`links.affects`) from moving to `approved` or `ready`.
 *   **Blocked Work:** A `str` is blocked, and must not be executed, when its `status` is `blocked` **or** any target in its `blocked_by` list is not yet `resolved` or `accepted`. Keep `blocked_by` links after the blocker closes; they are history, not an active block.
-*   **Retired Entities:** `nfr` retires as `deprecated` and `rev` closes as `resolved`. Every other type retires as `superseded`.
+*   **Retired Entities:** `nfr` retires as `deprecated` and `rev` closes as `resolved`. `SYS-001` is never retired; revise it in place. Every other type retires as `superseded`.
 
 ---
 
@@ -94,7 +95,7 @@ All 17 entity types are validated against `.hub/schema.json`. Follow these rules
 2. **Protect approved designs:** Never silently edit an `approved` 10,000' (`01-context/`) or 1,000' (`02-logical/`) document to resolve an ambiguity discovered during execution. Instead:
    * Open a `QST` (`affects: [TARGET]`) and mark the impacted `STR` as `blocked` (`blocked_by: [QST-XXX]`), **or**
    * Open an `RFC` / `REV` proposing the design change.
-3. **Superseding:** When replacing an `approved` or `accepted` entity, create a new entity with `supersedes: <OLD-ID>` and retire the old one: `nfr` → `deprecated`, `rev` → `resolved`, every other type → `superseded`.
+3. **Superseding:** When replacing an `approved` or `accepted` entity, create a new entity with `supersedes: <OLD-ID>` and retire the old one: `nfr` → `deprecated`, `rev` → `resolved`, every other type → `superseded`. `SYS-001` is the exception: revise it in place.
 4. **Formatting:** Follow `.markdownlint.json` (no trailing spaces / `MD009`).
 
 ---
@@ -110,7 +111,7 @@ make index
 
 Do not consider a task complete if `make validate` fails or if `INDEX.md` is out of sync with `design/`.
 
-> **Tooling Status:** `make validate`, `make index`, `scripts/build_index.py` and `INDEX.md` arrive in Phase 5. Until then, run these instead (they need `pip install jsonschema pyyaml`):
+> **Tooling Status:** `make validate`, `make index`, `scripts/build_index.py` and `INDEX.md` arrive in Phase 5. Until then, run these instead (install their dependencies first with `pip install -r requirements-dev.txt`):
 >
 > ```bash
 > python3 tests/test_schema.py

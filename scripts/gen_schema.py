@@ -17,17 +17,18 @@ STATUS_SETS = {
   "logical":    ["draft","in_review","approved","superseded"],
   "execution":  ["draft","ready","in_progress","done","blocked","superseded"],
   "governance": ["open","in_review","accepted","rejected","resolved","superseded"],
+  "system":     ["draft","in_review","approved"],  # SYS-001 is revised in place, never superseded
   "review":     ["open","resolved"],
   "question":   ["open","resolved","superseded"],
 }
 INACTIVE = {"foundation": ["deprecated"], "context": ["superseded"], "logical": ["superseded"],
-            "execution": ["superseded"], "governance": ["rejected","superseded"], "review": [], "question": ["superseded"]}
+            "execution": ["superseded"], "governance": ["rejected","superseded"], "system": [], "review": [], "question": ["superseded"]}
 ALTITUDES = ["foundation","context","logical","execution"]
 
 # prefix: (type value, name, status set, altitude or None for governance, path)
 TYPES = {
   "NFR": ("nfr","Non-functional requirement","foundation","foundation","design/00-foundations/guardrails"),
-  "SYS": ("sys","System context","context","context","design/01-context/system-context.md"),
+  "SYS": ("sys","System context","system","context","design/01-context/system-context.md"),
   "ACT": ("act","Actor","context","context","design/01-context/actors"),
   "EXT": ("ext","External dependency","context","context","design/01-context/external-dependencies"),
   "FLW": ("flw","Flow","context","context","design/01-context/flows"),
@@ -154,7 +155,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 7,
+    "version": 8,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},

@@ -373,6 +373,13 @@
           "superseded"
         ]
       },
+      "system": {
+        "enum": [
+          "draft",
+          "in_review",
+          "approved"
+        ]
+      },
       "review": {
         "enum": [
           "open",
@@ -469,7 +476,7 @@
             "const": "context"
           },
           "status": {
-            "$ref": "#/$defs/status/context"
+            "$ref": "#/$defs/status/system"
           },
           "links": {
             "type": [
@@ -1777,7 +1784,7 @@
     }
   },
   "x-hub": {
-    "version": 7,
+    "version": 8,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -1847,6 +1854,14 @@
           "superseded"
         ]
       },
+      "system": {
+        "statuses": [
+          "draft",
+          "in_review",
+          "approved"
+        ],
+        "inactive": []
+      },
       "review": {
         "statuses": [
           "open",
@@ -1876,7 +1891,7 @@
       "SYS": {
         "type": "sys",
         "name": "System context",
-        "status_set": "context",
+        "status_set": "system",
         "altitude": "context",
         "file": "design/01-context/system-context.md",
         "singleton": true

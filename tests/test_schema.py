@@ -59,6 +59,8 @@ cases = [
  (True,  "team owner", e("ACT-001","act","context","draft",owner="@acme/platform")),
  (False, "missing updated", {k:v for k,v in e("ACT-001","act","context","draft").items() if k!="updated"}),
  (False, "second system context", e("SYS-002","sys","context","draft")),
+ (True,  "approved system context", e("SYS-001","sys","context","approved")),
+ (False, "system context cannot be superseded", e("SYS-001","sys","context","superseded")),
  (True,  "contract with spec", e("CTR-001","ctr","logical","draft",{"parent":["SYS-001"]},spec="CTR-001-invoice-api.openapi.yaml")),
  (False, "spec on non-contract", e("CMP-002","cmp","logical","draft",spec="a.yaml")),
  (False, "unknown field", e("ADR-003","adr","logical","open",priority="high")),
