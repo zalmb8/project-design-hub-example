@@ -4,7 +4,7 @@ type: adr
 title: "Use PostgreSQL for Billing Ledger Persistence"
 altitude: logical # foundation | context | logical | execution
 status: accepted
-owner: "@handle"
+owner: "@zalmb8"
 updated: 2026-11-30
 links:
 ---

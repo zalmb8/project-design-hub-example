@@ -4,10 +4,10 @@ type: sys
 title: "System Context"
 altitude: context
 status: approved
-owner: "@handle"
-updated: 2026-11-30
+owner: "@zalmb8"
+updated: 2026-12-04
 links:
-  # governed_by: [NFR-001, ADR-001]
+  governed_by: [NFR-001]
   # verified_by: [VER-001]
   # blocked_by: [QST-001]
   # informed_by: [SPK-001, RFC-001, ASM-001]
@@ -17,12 +17,12 @@ links:
 
 ## Purpose
 <!-- Why this system exists and the core problem it solves. -->
-A multi-tenant billing platform that lets each tenant create and track invoices for its own customers. This is the hub's example system; the billing slice (`CMP-001`, `DOM-001`, `EPC-001`) shows how a design flows from context to stories.
+A multi-tenant billing platform that lets each tenant create and track invoices for its own customers. This is the hub's example system: it shows how a design flows from context down to logical design and executable stories. The domain concepts are described in the [conceptual domain model](conceptual-domain.md).
 
 ## System Boundaries
 **In Scope:**
 
-- Invoice creation and lifecycle (`CMP-001`, `DOM-001`).
+- Invoice creation and lifecycle (draft, issued, paid, void).
 - Tenant-scoped, authenticated API access (`NFR-001`).
 
 **Out of Scope:**
@@ -34,8 +34,7 @@ A multi-tenant billing platform that lets each tenant create and track invoices 
 ## Context Diagram
 ```mermaid
 flowchart LR
-    Client[Tenant API client] --> Billing[CMP-001: Billing Service]
-    Billing --> DB[(PostgreSQL)]
+    Client[Tenant API Client] -- "Creates and tracks invoices" --> Platform[SYS-001: Billing Platform]
 ```
 
 ## Key Actors & External Systems

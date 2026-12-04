@@ -4,7 +4,7 @@ type: dom
 title: "Invoice"
 altitude: logical
 status: approved
-owner: "@handle"
+owner: "@zalmb8"
 updated: 2026-11-30
 links:
   parent: [CMP-001]

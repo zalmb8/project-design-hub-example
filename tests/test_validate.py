@@ -279,13 +279,13 @@ CASES = [
         [], ["'open' QST affects 'CMP-001', which is already 'approved'",
              "'open' ASM affects 'CMP-001', which is already 'approved'"]),
     ("open question on a draft target is fine", BASE + [ACT_DRAFT, ent("QST-001", "open", {"affects": ["ACT-001"]})], [], []),
-    ("disallow_placeholder_owner (warning in wave 1)", BASE + [
+    ("disallow_placeholder_owner", BASE + [
         ent("ACT-001", "approved", {"parent": ["SYS-001"]}, owner="@handle"), rev_ok(1, "ACT-001", "context")],
-        [], ["'approved' entity still has placeholder owner '@handle'"]),
+        ["'approved' entity still has placeholder owner '@handle'"], []),
     ("placeholder owner on a draft is fine", BASE + [ent("ACT-001", "draft", {"parent": ["SYS-001"]}, owner="@handle")], [], []),
-    ("disallow_placeholder_owner as an error", BASE + [ent("ADR-001", "accepted", owner="@handle")],
-        ["'accepted' entity still has placeholder owner '@handle'"], [],
-        {"schema": with_rule("disallow_placeholder_owner", dict(RULES["disallow_placeholder_owner"], severity="error"))}),
+    ("disallow_placeholder_owner can be a warning", BASE + [ent("ADR-001", "accepted", owner="@handle")],
+        [], ["'accepted' entity still has placeholder owner '@handle'"],
+        {"schema": with_rule("disallow_placeholder_owner", dict(RULES["disallow_placeholder_owner"], severity="warning"))}),
 
     # --- Blockers (C4.3) ---
     ("unresolved_blockers", SLICE + [ent("QST-001", "open", {"affects": ["STR-001"]}),

@@ -2484,7 +2484,7 @@
       "disallow_placeholder_owner": {
         "description": "A live entity must name a real owner, not the template placeholder.",
         "placeholder": "@handle",
-        "severity": "warning",
+        "severity": "error",
         "source_statuses": [
           "approved",
           "active",

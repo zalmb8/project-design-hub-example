@@ -4,10 +4,10 @@ type: epc
 title: "Invoicing MVP"
 altitude: execution
 status: ready
-owner: "@handle"
-updated: 2026-11-30
+owner: "@zalmb8"
+updated: 2026-12-04
 links:
-  implements: [CMP-001, DOM-001]
+  implements: [CMP-001, CTR-001, DOM-001]
   governed_by: [NFR-001]
   verified_by: [VER-001]
 ---
@@ -15,12 +15,12 @@ links:
 # EPC-001: Invoicing MVP
 
 ## Goal
-Deliver the core invoice creation endpoint and persistence layer for `CMP-001`, enforcing `DOM-001` invariants and `NFR-001` tenant isolation.
+Deliver the core invoice creation endpoint and persistence layer for `CMP-001`, conforming to the `CTR-001` contract and enforcing `DOM-001` invariants and `NFR-001` tenant isolation.
 
 ## Scope
 **In Scope:**
 
-- `POST /v1/invoices` endpoint and idempotent persistence.
+- `POST /v1/invoices` endpoint (`CTR-001`) and idempotent persistence.
 - Automated verification harness (`VER-001`).
 
 **Out of Scope:**

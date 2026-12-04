@@ -6,7 +6,7 @@
       "title": "Use PostgreSQL for Billing Ledger Persistence",
       "altitude": "logical",
       "status": "accepted",
-      "owner": "@handle",
+      "owner": "@zalmb8",
       "updated": "2026-11-30",
       "path": "design/governance/decisions/ADR-001-use-postgresql-for-billing-ledger-persistence.md",
       "links": {},
@@ -22,12 +22,15 @@
       "title": "Billing Service",
       "altitude": "logical",
       "status": "approved",
-      "owner": "@handle",
-      "updated": "2026-11-30",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
       "path": "design/02-logical/components/CMP-001-billing-service.md",
       "links": {
         "parent": [
           "SYS-001"
+        ],
+        "exposes": [
+          "CTR-001"
         ],
         "governed_by": [
           "ADR-001",
@@ -35,6 +38,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-002"
+        ],
         "children": [
           "DOM-001"
         ],
@@ -44,13 +50,44 @@
         ]
       }
     },
+    "CTR-001": {
+      "id": "CTR-001",
+      "type": "ctr",
+      "title": "Invoices HTTP API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
+      "path": "design/02-logical/contracts/CTR-001-invoices-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "NFR-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-002"
+        ],
+        "exposed_by": [
+          "CMP-001"
+        ],
+        "implemented_by": [
+          "EPC-001",
+          "STR-001"
+        ]
+      },
+      "spec": "design/02-logical/contracts/CTR-001-invoices-api.openapi.yaml"
+    },
     "DOM-001": {
       "id": "DOM-001",
       "type": "dom",
       "title": "Invoice",
       "altitude": "logical",
       "status": "approved",
-      "owner": "@handle",
+      "owner": "@zalmb8",
       "updated": "2026-11-30",
       "path": "design/02-logical/domain-models/DOM-001-invoice.md",
       "links": {
@@ -62,6 +99,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-002"
+        ],
         "implemented_by": [
           "EPC-001",
           "STR-001"
@@ -74,12 +114,13 @@
       "title": "Invoicing MVP",
       "altitude": "execution",
       "status": "ready",
-      "owner": "@handle",
-      "updated": "2026-11-30",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
       "path": "design/03-execution/epics/EPC-001-invoicing-mvp.md",
       "links": {
         "implements": [
           "CMP-001",
+          "CTR-001",
           "DOM-001"
         ],
         "governed_by": [
@@ -90,6 +131,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-003"
+        ],
         "children": [
           "STR-001",
           "VER-001"
@@ -102,19 +146,76 @@
       "title": "API Authentication and Tenant Isolation",
       "altitude": "foundation",
       "status": "active",
-      "owner": "@handle",
+      "owner": "@zalmb8",
       "updated": "2026-11-30",
       "path": "design/00-foundations/guardrails/NFR-001-api-authentication.md",
       "links": {},
       "reverse_links": {
         "governs": [
           "CMP-001",
+          "CTR-001",
           "DOM-001",
+          "EPC-001",
+          "STR-001",
+          "SYS-001",
+          "VER-001"
+        ]
+      }
+    },
+    "REV-001": {
+      "id": "REV-001",
+      "type": "rev",
+      "title": "System Context Review",
+      "altitude": "context",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
+      "path": "design/governance/reviews/REV-001-system-context-review.md",
+      "links": {
+        "affects": [
+          "SYS-001"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "approved"
+    },
+    "REV-002": {
+      "id": "REV-002",
+      "type": "rev",
+      "title": "Billing Logical Design Review",
+      "altitude": "logical",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
+      "path": "design/governance/reviews/REV-002-billing-logical-design-review.md",
+      "links": {
+        "affects": [
+          "CMP-001",
+          "CTR-001",
+          "DOM-001"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "approved"
+    },
+    "REV-003": {
+      "id": "REV-003",
+      "type": "rev",
+      "title": "Invoicing MVP Execution Review",
+      "altitude": "execution",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
+      "path": "design/governance/reviews/REV-003-invoicing-mvp-execution-review.md",
+      "links": {
+        "affects": [
           "EPC-001",
           "STR-001",
           "VER-001"
         ]
-      }
+      },
+      "reverse_links": {},
+      "verdict": "approved"
     },
     "STR-001": {
       "id": "STR-001",
@@ -122,8 +223,8 @@
       "title": "Implement POST /v1/invoices Endpoint",
       "altitude": "execution",
       "status": "ready",
-      "owner": "@handle",
-      "updated": "2026-11-30",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
       "path": "design/03-execution/stories/STR-001-create-invoice-endpoint.md",
       "links": {
         "parent": [
@@ -131,6 +232,7 @@
         ],
         "implements": [
           "CMP-001",
+          "CTR-001",
           "DOM-001"
         ],
         "governed_by": [
@@ -140,7 +242,11 @@
           "VER-001"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-003"
+        ]
+      }
     },
     "SYS-001": {
       "id": "SYS-001",
@@ -148,13 +254,21 @@
       "title": "System Context",
       "altitude": "context",
       "status": "approved",
-      "owner": "@handle",
-      "updated": "2026-11-30",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
       "path": "design/01-context/system-context.md",
-      "links": {},
+      "links": {
+        "governed_by": [
+          "NFR-001"
+        ]
+      },
       "reverse_links": {
+        "affected_by": [
+          "REV-001"
+        ],
         "children": [
-          "CMP-001"
+          "CMP-001",
+          "CTR-001"
         ]
       }
     },
@@ -164,8 +278,8 @@
       "title": "Invoice Lifecycle and Auth Verification",
       "altitude": "execution",
       "status": "ready",
-      "owner": "@handle",
-      "updated": "2026-11-30",
+      "owner": "@zalmb8",
+      "updated": "2026-12-04",
       "path": "design/03-execution/verification/VER-001-invoice-lifecycle-tests.md",
       "links": {
         "parent": [
@@ -176,6 +290,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-003"
+        ],
         "verifies": [
           "EPC-001",
           "STR-001"

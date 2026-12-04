@@ -223,7 +223,7 @@ schema = {
         "target_statuses": ["approved","ready","active","in_progress"]},
       "disallow_placeholder_owner": {
         "description": "A live entity must name a real owner, not the template placeholder.",
-        "placeholder": "@handle", "severity": "warning", "source_statuses": LIVE},
+        "placeholder": "@handle", "severity": "error", "source_statuses": LIVE},
       "unresolved_blockers": {
         "description": "An entity cannot be approved, ready, in progress, done, active or accepted while any blocked_by target is still unresolved.",
         "source_statuses": ["approved","ready","in_progress","done","active","accepted"],
