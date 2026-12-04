@@ -185,7 +185,7 @@ checks = {
         "deprecated" in X["status_sets"][k]["inactive"] for k in X["status_sets"] if "deprecated" in X["status_sets"][k]["statuses"]),
     "system and review sets are unchanged": X["status_sets"]["system"] == {"statuses": ["draft", "in_review", "approved"], "inactive": []}
         and X["status_sets"]["review"] == {"statuses": ["open", "resolved"], "inactive": []},
-    "placeholder owner stays a warning in wave 1": X["graph_rules"]["disallow_placeholder_owner"]["severity"] == "warning",
+    "placeholder owner is an error": X["graph_rules"]["disallow_placeholder_owner"]["severity"] == "error",
 }
 for name, ok in checks.items():
     fails += not ok
