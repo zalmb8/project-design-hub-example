@@ -6,33 +6,33 @@ Total entities: **8**
 
 ## Foundations
 
-| ID | Type | Title | Status | Owner | Reverse Links |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [NFR-001](design/00-foundations/guardrails/NFR-001-api-authentication.md) | `nfr` | API Authentication and Tenant Isolation | `active` | @handle | governs: CMP-001, DOM-001, EPC-001, STR-001, VER-001 |
+| ID | Type | Title | Status | Owner | Links | Reverse Links |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| [NFR-001](design/00-foundations/guardrails/NFR-001-api-authentication.md) | `nfr` | API Authentication and Tenant Isolation | `active` | @handle | — | governs: CMP-001, DOM-001, EPC-001, STR-001, VER-001 |
 
 ## 10,000' Context
 
-| ID | Type | Title | Status | Owner | Reverse Links |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [SYS-001](design/01-context/system-context.md) | `sys` | System Context | `approved` | @handle | children: CMP-001 |
+| ID | Type | Title | Status | Owner | Links | Reverse Links |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| [SYS-001](design/01-context/system-context.md) | `sys` | System Context | `approved` | @handle | — | children: CMP-001 |
 
 ## 1,000' Logical
 
-| ID | Type | Title | Status | Owner | Reverse Links |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [CMP-001](design/02-logical/components/CMP-001-billing-service.md) | `cmp` | Billing Service | `approved` | @handle | children: DOM-001; implemented_by: EPC-001, STR-001 |
-| [DOM-001](design/02-logical/domain-models/DOM-001-invoice.md) | `dom` | Invoice | `approved` | @handle | implemented_by: EPC-001, STR-001 |
+| ID | Type | Title | Status | Owner | Links | Reverse Links |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| [CMP-001](design/02-logical/components/CMP-001-billing-service.md) | `cmp` | Billing Service | `approved` | @handle | parent: SYS-001; governed_by: ADR-001, NFR-001 | children: DOM-001; implemented_by: EPC-001, STR-001 |
+| [DOM-001](design/02-logical/domain-models/DOM-001-invoice.md) | `dom` | Invoice | `approved` | @handle | parent: CMP-001; governed_by: NFR-001 | implemented_by: EPC-001, STR-001 |
 
 ## Ground Level Execution
 
-| ID | Type | Title | Status | Owner | Reverse Links |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [EPC-001](design/03-execution/epics/EPC-001-invoicing-mvp.md) | `epc` | Invoicing MVP | `ready` | @handle | children: STR-001, VER-001 |
-| [STR-001](design/03-execution/stories/STR-001-create-invoice-endpoint.md) | `str` | Implement POST /v1/invoices Endpoint | `ready` | @handle | — |
-| [VER-001](design/03-execution/verification/VER-001-invoice-lifecycle-tests.md) | `ver` | Invoice Lifecycle and Auth Verification | `ready` | @handle | verifies: EPC-001, STR-001 |
+| ID | Type | Title | Status | Owner | Links | Reverse Links |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| [EPC-001](design/03-execution/epics/EPC-001-invoicing-mvp.md) | `epc` | Invoicing MVP | `ready` | @handle | implements: CMP-001, DOM-001; governed_by: NFR-001; verified_by: VER-001 | children: STR-001, VER-001 |
+| [STR-001](design/03-execution/stories/STR-001-create-invoice-endpoint.md) | `str` | Implement POST /v1/invoices Endpoint | `ready` | @handle | parent: EPC-001; implements: CMP-001, DOM-001; governed_by: NFR-001; verified_by: VER-001 | — |
+| [VER-001](design/03-execution/verification/VER-001-invoice-lifecycle-tests.md) | `ver` | Invoice Lifecycle and Auth Verification | `ready` | @handle | parent: EPC-001; governed_by: NFR-001 | verifies: EPC-001, STR-001 |
 
 ## Governance
 
-| ID | Type | Title | Status | Owner | Reverse Links |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [ADR-001](design/governance/decisions/ADR-001-use-postgresql-for-billing-ledger-persistence.md) | `adr` | Use PostgreSQL for Billing Ledger Persistence | `accepted` | @handle | governs: CMP-001 |
+| ID | Type | Title | Status | Owner | Links | Reverse Links |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| [ADR-001](design/governance/decisions/ADR-001-use-postgresql-for-billing-ledger-persistence.md) | `adr` | Use PostgreSQL for Billing Ledger Persistence | `accepted` | @handle | — | governs: CMP-001 |

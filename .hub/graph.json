@@ -30,8 +30,8 @@
           "SYS-001"
         ],
         "governed_by": [
-          "NFR-001",
-          "ADR-001"
+          "ADR-001",
+          "NFR-001"
         ]
       },
       "reverse_links": {
