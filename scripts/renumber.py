@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from new_entity import load_counters, record_counter  # noqa: E402
 ID_PATTERN = re.compile(r"^[A-Z]{3}-[0-9]{3,}$")
 DEFAULT_SPEC_EXTENSIONS = [".openapi.yaml", ".openapi.yml", ".openapi.json",
                            ".asyncapi.yaml", ".asyncapi.yml", ".asyncapi.json"]
@@ -85,6 +87,11 @@ def plan(root: Path, old_id: str, new_id: str) -> tuple[list[tuple[Path, Path]],
     taken += [p for p in design_dir.rglob("*.md") if p not in taken and id_line.search(p.read_text(encoding="utf-8"))]
     if taken:
         raise ValueError(f"{new_id} already exists: {', '.join(str(p.relative_to(root)) for p in taken)}.")
+    high = load_counters(root).get(new_prefix, 0)
+    new_num = int(new_id.split("-")[1])
+    if new_num <= high:
+        raise ValueError(f"{new_id} is at or below the high-water mark ({new_prefix}-{high:03d}) in "
+                         f".hub/counters.json; pick {new_prefix}-{high + 1:03d} or higher so retired/deleted IDs are never reused.")
 
     old_md = old_files[0]
     old_stem = old_md.stem
@@ -139,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
         path.write_bytes(text.encode("utf-8"))  # bytes: keep each file's own line endings
     for src, dst in renames:
         src.rename(dst)
+    new_prefix, new_num = args.new.strip().split("-")
+    record_counter(root, new_prefix, int(new_num))
 
     if not args.no_index:
         build_index = Path(__file__).resolve().parent / "build_index.py"

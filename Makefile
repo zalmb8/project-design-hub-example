@@ -86,7 +86,9 @@ check: ## Run everything CI runs: schema, validate, index freshness, lint, tests
 	$(MAKE) test
 
 check-diff: ## Block in-place edits to approved/active/accepted entities vs BASE (default main)
-	$(PYTHON) scripts/check_diff.py --base "$${BASE:-main}" $${ALLOW:+--allow-approved-edit}
+	@allow_flag=""; \
+	case "$$ALLOW" in 1|true|yes) allow_flag="--allow-approved-edit" ;; esac; \
+	$(PYTHON) scripts/check_diff.py --base "$${BASE:-main}" $$allow_flag
 
 # TYPE, TITLE, OWNER, PARENT, TARGET, IMPLEMENTS, ALTITUDE, OLD, NEW and DRY_RUN reach the recipes as
 # environment variables, so the shell expands them ($$TITLE) and titles with quotes or backslashes
@@ -108,4 +110,6 @@ renumber: ## Give an entity a new ID and rewrite every reference (see Variables)
 		echo 'Usage: make renumber OLD=CMP-002 NEW=CMP-003 [DRY_RUN=1]'; \
 		exit 1; \
 	fi
-	$(PYTHON) scripts/renumber.py --old "$$OLD" --new "$$NEW" $${DRY_RUN:+--dry-run}
+	@dry_flag=""; \
+	case "$$DRY_RUN" in 1|true|yes) dry_flag="--dry-run" ;; esac; \
+	$(PYTHON) scripts/renumber.py --old "$$OLD" --new "$$NEW" $$dry_flag

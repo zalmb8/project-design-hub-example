@@ -212,7 +212,7 @@ schema = {
         "target_statuses": ["approved","ready","active","in_progress","done","accepted"]},
       "approved_requires_review": {
         "description": "An approved or ready design entity should have a resolved review with verdict approved.",
-        "severity": "warning", "types": DESIGN, "source_statuses": ["approved","ready"],
+        "severity": "warning", "types": [t for t in DESIGN if t != "NFR"], "source_statuses": ["approved","ready"],
         "review_statuses": ["resolved"], "verdicts": ["approved"]},
       "review_altitude_matches_target": {
         "description": "A review should work at the same altitude as each entity it affects.",
@@ -220,17 +220,17 @@ schema = {
       "open_governance_on_live_target": {
         "description": "An open question or assumption against an entity that is already live means that entity's truth is in doubt.",
         "severity": "warning", "types": ["QST","ASM"], "source_statuses": ["open"],
-        "target_statuses": ["approved","ready","active","in_progress"]},
+        "target_statuses": ["approved","ready","active","in_progress","accepted"]},
       "disallow_placeholder_owner": {
         "description": "A live entity must name a real owner, not the template placeholder.",
         "placeholder": "@handle", "severity": "error", "source_statuses": LIVE},
       "unresolved_blockers": {
         "description": "An entity cannot be approved, ready, in progress, done, active or accepted while any blocked_by target is still unresolved.",
         "source_statuses": ["approved","ready","in_progress","done","active","accepted"],
-        "resolved_statuses": ["resolved","accepted"]},
+        "resolved_statuses": ["resolved","accepted","superseded","deprecated","rejected"]},
       "upstream_must_be_live": {
         "description": "Approval flows top-down: a live entity cannot sit under, implement, depend on or be verified by an entity that is still draft, in review, blocked or open.",
-        "source_statuses": ["approved","ready","in_progress","done"],
+        "source_statuses": ["approved","ready","active","in_progress","done","accepted"],
         "links": ["parent","implements","governed_by","consumes","exposes","involves","verified_by"],
         "target_statuses": ["draft","in_review","blocked","open"]},
       "no_dependency_on_inactive": {
@@ -253,9 +253,9 @@ schema = {
 }
 text = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
 if "--check" in sys.argv[1:]:
-    if not OUT.exists() or OUT.read_text() != text:
+    if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
         sys.exit(f"{OUT} is out of date; run python3 scripts/gen_schema.py")
     print(f"{OUT} is up to date")
 else:
-    OUT.write_text(text)
+    OUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUT}")

@@ -2437,7 +2437,6 @@
         "description": "An approved or ready design entity should have a resolved review with verdict approved.",
         "severity": "warning",
         "types": [
-          "NFR",
           "SYS",
           "ACT",
           "EXT",
@@ -2478,7 +2477,8 @@
           "approved",
           "ready",
           "active",
-          "in_progress"
+          "in_progress",
+          "accepted"
         ]
       },
       "disallow_placeholder_owner": {
@@ -2507,7 +2507,10 @@
         ],
         "resolved_statuses": [
           "resolved",
-          "accepted"
+          "accepted",
+          "superseded",
+          "deprecated",
+          "rejected"
         ]
       },
       "upstream_must_be_live": {
@@ -2515,8 +2518,10 @@
         "source_statuses": [
           "approved",
           "ready",
+          "active",
           "in_progress",
-          "done"
+          "done",
+          "accepted"
         ],
         "links": [
           "parent",

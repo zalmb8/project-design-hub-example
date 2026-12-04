@@ -278,6 +278,9 @@ CASES = [
         ent("ASM-001", "open", {"affects": ["CMP-001"]})],
         [], ["'open' QST affects 'CMP-001', which is already 'approved'",
              "'open' ASM affects 'CMP-001', which is already 'approved'"]),
+    ("open_governance_on_live_target covers accepted ADR", BASE + [
+        ent("ADR-001", "accepted"), ent("QST-001", "open", {"affects": ["ADR-001"]})],
+        [], ["'open' QST affects 'ADR-001', which is already 'accepted'"]),
     ("open question on a draft target is fine", BASE + [ACT_DRAFT, ent("QST-001", "open", {"affects": ["ACT-001"]})], [], []),
     ("disallow_placeholder_owner", BASE + [
         ent("ACT-001", "approved", {"parent": ["SYS-001"]}, owner="@handle"), rev_ok(1, "ACT-001", "context")],
@@ -301,6 +304,12 @@ CASES = [
         ent("ADR-001", "accepted", {"answers": ["QST-001"]}),
         ent("STR-001", "ready", {"parent": ["EPC-001"], "implements": ["CMP-001"], "blocked_by": ["QST-001"]})],
         [], [norev("STR-001")]),
+    ("retired blocker (deprecated/rejected/superseded) does not block forever", SLICE + [
+        ent("QST-001", "deprecated", {"affects": ["STR-001"]}),
+        ent("SPK-001", "rejected"),
+        ent("STR-001", "ready", {"parent": ["EPC-001"], "implements": ["CMP-001"], "blocked_by": ["QST-001", "SPK-001"]}),
+        rev_ok(903, "STR-001", "execution")],
+        [], ["'blocked_by' links to deprecated 'QST-001'", "'blocked_by' links to rejected 'SPK-001'"]),
 
     # --- Inactive targets (C4.2) ---
     ("no_dependency_on_inactive", BASE + [ent("CMP-001", "superseded", {"parent": ["SYS-001"]}),
@@ -339,6 +348,9 @@ CASES = [
         ent("EPC-001", "ready", {"implements": ["CMP-001"], "verified_by": ["VER-001"]}), rev_ok(902, "EPC-001", "execution"),
         ent("VER-001", "blocked", {"parent": ["EPC-001"], "blocked_by": ["SPK-001"]})],
         ["Cannot be 'ready' while its verified_by 'VER-001' is 'blocked'"], []),
+    ("upstream_must_be_live (active NFR governed by open ADR)", BASE + [ent("ADR-001", "open"),
+        ent("NFR-001", "active", {"governed_by": ["ADR-001"]})],
+        ["Cannot be 'active' while its governed_by 'ADR-001' is 'open'"], []),
     ("draft entity may sit under a draft parent", [ent("SYS-001", "draft"), ent("CMP-001", "draft", {"parent": ["SYS-001"]})],
         [], []),
     ("ready epic implementing an approved component is fine", SLICE, [], []),

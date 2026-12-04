@@ -8,6 +8,7 @@ a subprocess, asserting its exit code and, where it matters, a substring of its 
 Needs requirements-dev.txt and git. Run: python3 tests/test_check_diff.py
 Exits 1 if any case does not give the expected result.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -178,6 +179,25 @@ def case_approved_on_base_after_fork(tmp):
     return guard(repo), 1, "CMP-002 (status 'approved')"
 
 
+def case_self_exemption_in_schema_is_ignored(tmp):
+    """A PR cannot bypass the guard by adding a protected file to exempt_files or stripping contract extensions."""
+    repo = make_repo(tmp)
+    schema_path = repo / ".hub" / "schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema["x-hub"]["exempt_files"].append(CMP)
+    schema["x-hub"]["contract_specs"]["extensions"] = []
+    schema_path.write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
+    write(repo, {
+        CMP: doc("CMP-001", "cmp", "approved", body="Sneaky self-exempt edit.\n"),
+        CTR_SPEC: BASE_FILES[CTR_SPEC] + "components: {}\n",
+    })
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "try to self-exempt")
+    proc = guard(repo)
+    ok_both = "CMP-001 (status 'approved')" in proc.stdout and "contract document of CTR-001" in proc.stdout
+    return proc, 1, "CMP-001 (status 'approved')" if ok_both else "BOTH_VIOLATIONS_EXPECTED"
+
+
 def main():
     failures = 0
     results = []
@@ -187,7 +207,7 @@ def main():
             apply(repo)
             proc = guard(repo, *args, env_extra=env)
             results.append((name, proc, want_code, want_text))
-    for fn in (case_unrelated_history, case_approved_on_base_after_fork):
+    for fn in (case_unrelated_history, case_approved_on_base_after_fork, case_self_exemption_in_schema_is_ignored):
         with tempfile.TemporaryDirectory() as tmp:
             proc, want_code, want_text = fn(tmp)
             results.append((fn.__name__[len("case_"):].replace("_", " "), proc, want_code, want_text))

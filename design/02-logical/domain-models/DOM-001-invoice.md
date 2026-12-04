@@ -5,7 +5,7 @@ title: "Invoice"
 altitude: logical
 status: approved
 owner: "@zalmb8"
-updated: 2026-11-30
+updated: 2026-12-04
 links:
   parent: [CMP-001]
   governed_by: [NFR-001]

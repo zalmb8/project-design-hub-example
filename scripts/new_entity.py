@@ -71,30 +71,47 @@ def escape_yaml_double_quoted(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def git_added_basenames(root: Path) -> list[str]:
-    """Basenames of every file git history ever added under root/design/, or [] without git."""
+COUNTERS_REL = Path(".hub") / "counters.json"
+
+
+def load_counters(root: Path) -> dict[str, int]:
+    """Read high-water mark ID counters from .hub/counters.json, or {} if absent."""
+    path = root / COUNTERS_REL
+    if not path.is_file():
+        return {}
     try:
-        result = subprocess.run(
-            ["git", "log", "--all", "--diff-filter=A", "--name-only", "--format=", "--", "design/"],
-            cwd=root, capture_output=True, text=True, check=False,
-        )
-    except OSError:  # git is not installed
-        return []
-    if result.returncode != 0:  # not a git repository, or no commits yet
-        return []
-    return [Path(line.strip()).name for line in result.stdout.splitlines() if line.strip()]
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{COUNTERS_REL} is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"{COUNTERS_REL} must be a JSON object mapping prefix to integer.")
+    counters: dict[str, int] = {}
+    for k, v in raw.items():
+        if not isinstance(k, str) or type(v) is not int or v < 0:
+            raise ValueError(f"{COUNTERS_REL} has invalid entry {k!r}: {v!r}")
+        counters[k] = v
+    return counters
+
+
+def record_counter(root: Path, prefix: str, number: int) -> None:
+    """Advance .hub/counters.json for prefix to at least number."""
+    counters = load_counters(root)
+    if number > counters.get(prefix, 0):
+        counters[prefix] = number
+        path = root / COUNTERS_REL
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dict(sorted(counters.items())), indent=2) + "\n", encoding="utf-8")
 
 
 def next_id(design_dir: Path, prefix: str) -> str:
-    """One past the highest number ever used for prefix, on disk or in git history."""
+    """One past the highest number ever used for prefix, on disk or in .hub/counters.json."""
     pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)\b")
-    names = [p.name for p in design_dir.rglob("*.md")] if design_dir.is_dir() else []
-    names += git_added_basenames(design_dir.parent)
-    highest = 0
-    for name in names:
-        m = pattern.match(name)
-        if m:
-            highest = max(highest, int(m.group(1)))
+    highest = load_counters(design_dir.parent).get(prefix, 0)
+    if design_dir.is_dir():
+        for p in design_dir.rglob("*.md"):
+            m = pattern.match(p.name)
+            if m:
+                highest = max(highest, int(m.group(1)))
     return f"{prefix}-{highest + 1:03d}"
 
 
@@ -319,6 +336,8 @@ def main() -> int:
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(rendered, encoding="utf-8")
+    if "file" not in type_info:
+        record_counter(root, prefix, int(entity_id.split("-")[1]))
     print(f"Created {out_path.relative_to(root)}", flush=True)
 
     if not args.no_index:

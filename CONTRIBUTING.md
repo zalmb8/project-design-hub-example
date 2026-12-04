@@ -13,7 +13,7 @@ Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre
 
 ## Core Principles
 
-1. **Design top-down:** Establish `01-context/` (`SYS`, `ACT`, `EXT`, `FLW`) before partitioning `02-logical/` (`CMP`, `CTR`, `DOM`), and approve logical designs before generating `03-execution/` (`EPC`, `STR`, `VER`). CI enforces this (`upstream_must_be_live`): an `approved`, `ready`, `in_progress`, or `done` entity fails validation if anything it links to via `parent`, `implements`, `governed_by`, `consumes`, `exposes`, `involves`, or `verified_by` is still `draft`, `in_review`, `blocked`, or `open`.
+1. **Design top-down:** Establish `01-context/` (`SYS`, `ACT`, `EXT`, `FLW`) before partitioning `02-logical/` (`CMP`, `CTR`, `DOM`), and approve logical designs before generating `03-execution/` (`EPC`, `STR`, `VER`). CI enforces this (`upstream_must_be_live`): an `approved`, `ready`, `active`, `in_progress`, `done`, or `accepted` entity fails validation if anything it links to via `parent`, `implements`, `governed_by`, `consumes`, `exposes`, `involves`, or `verified_by` is still `draft`, `in_review`, `blocked`, or `open`.
 2. **Frontmatter is the single source of truth:** Never duplicate `Target`, `Verdict`, or `Status` in the Markdown body.
 3. **One-way links only:** Store links on the owning side (see the link table in `AGENTS.md`). Never maintain bidirectional links by hand—tooling computes reverse lookups.
 4. **Protect approved designs:** Do not silently edit an `approved`, `active`, or `accepted` document to work around an execution-level ambiguity. Open a `QST`, an `RFC` (it may `affects` the target), or a `REV` instead. `make check-diff` enforces this on every PR (see below).
@@ -23,7 +23,7 @@ Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre
 ## Authoring Entities
 
 - **Always start from a template:** Use `make new TYPE=<type> TITLE="..."` (or copy from `.hub/templates/`). Optional variables: `OWNER=`, `PARENT=`, `TARGET=` (sets `affects`), `IMPLEMENTS=` (comma-separated), and `ALTITUDE=` (governance types only; by default it is taken from `TARGET`).
-- **`make new` is safe to rerun:** it picks one past the highest ID ever used for the prefix (in `design/` and in `git log --all`, so deleted IDs are never reused), validates the rendered frontmatter against `.hub/schema.json` before writing, and refreshes `INDEX.md` and `.hub/graph.json`.
+- **`make new` is safe to rerun:** it picks one past the highest ID ever used for the prefix (checking both `design/` and `.hub/counters.json`, and advancing `.hub/counters.json` so deleted IDs are never reused), validates the rendered frontmatter against `.hub/schema.json` before writing, and refreshes `INDEX.md` and `.hub/graph.json`.
 - **Required links:** `parent` (exactly 1) on `ACT`, `EXT`, `FLW`, `CMP`, `CTR`, `DOM`, `STR`, `VER`; `implements` on `EPC` and `STR`; `affects` on `REV`, `QST`, `ASM`.
 - **Link directions changed from older docs:** `FLW` consumes `EXT` only (never `CTR`); `EXT` does not expose `CTR` (the `CTR` uses `parent: [EXT-XXX]`); `CTR.parent` may be `SYS` or `EXT`.
 - **Real owners:** Replace the template's `@handle` placeholder before an entity goes live; validation rejects it on live entities.
@@ -54,7 +54,7 @@ A `REV` closes as `resolved`; it has no `supersedes`. Start a new pass with a ne
 - **Blocking work:** If a design node or story cannot proceed, add `blocked_by: [QST-XXX]` (or `SPK-XXX`). For `epc`, `str`, and `ver`, also set `status: blocked`; other types have no `blocked` status.
 - **Resolving a question:** Create the answering `ADR`, `SPK`, or `RFC` with `links.answers: [QST-XXX]`, then set the `QST` to `status: resolved`.
   - **CI Gate:** A `resolved` `QST` must have at least one answering `ADR`/`SPK`/`RFC` whose status is `accepted` or `resolved`.
-- **Clearing blockers:** Leave `blocked_by` in place for audit history. An entity cannot be `approved`, `ready`, `in_progress`, `done`, `active`, or `accepted` while any `blocked_by` target is not yet `resolved` or `accepted`.
+- **Clearing blockers:** Leave `blocked_by` in place for audit history. An entity cannot be `approved`, `ready`, `in_progress`, `done`, `active`, or `accepted` while any `blocked_by` target is not yet closed (`resolved`, `accepted`, `superseded`, `deprecated`, or `rejected`).
 - **Finishing an epic:** An `EPC` cannot be `done` while a non-retired child `STR` is not `done` or a non-retired child `VER` is `draft`, `in_review`, or `blocked`.
 
 ---
@@ -98,17 +98,19 @@ IDs are allocated sequentially, so two branches created at the same time can bot
   git fetch origin                                  # see which IDs main now holds
   make renumber OLD=CMP-002 NEW=CMP-003 DRY_RUN=1   # preview, still on your branch
   make renumber OLD=CMP-002 NEW=CMP-003
-  git add -A design INDEX.md .hub/graph.json && git commit -m "Renumber CMP-002 to CMP-003"
+  git add -A design INDEX.md .hub/graph.json .hub/counters.json && git commit -m "Renumber CMP-002 to CMP-003"
   git merge origin/main                             # resolve INDEX.md as below if needed
   make check
   ```
 
-  `renumber.py` renames the file (and a `CTR`'s spec file), rewrites every whole-token reference under `design/`, and regenerates the index. It refuses `SYS-001`, a type change, a `NEW` that is taken, and an `OLD` held by two files—so if both `CMP-002` files already sit side by side after a merge, rename yours to the next free ID by hand first, then run `make index` and `make check`. Pick `NEW` as one past the highest ID used on either branch or in history.
-- **Generated index merge conflict:** `INDEX.md` and `.hub/graph.json` are marked `linguist-generated=true` in `.gitattributes`. Never hand-merge them:
+  `renumber.py` renames the file (and a `CTR`'s spec file), rewrites every whole-token reference under `design/`, advances `.hub/counters.json`, and regenerates the index. It refuses `SYS-001`, a type change, a `NEW` that is taken or at/below `.hub/counters.json`'s high-water mark, and an `OLD` held by two files—so if both `CMP-002` files already sit side by side after a merge, rename yours to the next free ID by hand first, then run `make index` and `make check`. Pick `NEW` as one past the highest ID used on either branch.
+- **Generated index & counter merge conflicts:** `INDEX.md`, `.hub/graph.json`, and `.hub/counters.json` are marked `linguist-generated=true` in `.gitattributes`. Never hand-merge `INDEX.md` or `.hub/graph.json`:
 
   ```bash
   git checkout --ours INDEX.md .hub/graph.json && make index
   ```
+
+  If `.hub/counters.json` conflicts, keep the larger integer for each prefix.
 
 ---
 

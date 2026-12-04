@@ -162,50 +162,31 @@ def renumber(tmp, old, new_, *extra):
 with tempfile.TemporaryDirectory() as d:
     tmp = Path(d) / "hub"
 
-    # --- next_id: git history is a high-water mark, so deleted IDs are never reused ---
+    # --- next_id: .hub/counters.json is a high-water mark, so deleted IDs are never reused ---
     fresh_hub(tmp)
     new(tmp, "cmp", "Billing Service")
     new(tmp, "cmp", "Ledger")
-    git(tmp, "init", "-q")
-    git(tmp, "add", "-A")
-    git(tmp, "commit", "-q", "-m", "add CMP-001 and CMP-002")
+    counters = json.loads((tmp / ".hub/counters.json").read_text())
+    check("new_entity.py records allocated IDs in .hub/counters.json",
+          counters == {"CMP": 2}, str(counters))
     (tmp / "design/02-logical/components/CMP-002-ledger.md").unlink()
-    git(tmp, "add", "-A")
-    git(tmp, "commit", "-q", "-m", "delete CMP-002")
-    check("next_id skips an ID that only git history remembers",
+    check("next_id skips a deleted ID remembered by .hub/counters.json (no git needed)",
           next_id(tmp / "design", "CMP") == "CMP-003", next_id(tmp / "design", "CMP"))
     p = created(new(tmp, "cmp", "Gateway"), tmp)
     check("new_entity.py allocates CMP-003 after CMP-002 was deleted",
           p is not None and p.name == "CMP-003-gateway.md", str(p))
-    git(tmp, "checkout", "-q", "-b", "side")
-    (tmp / "design/02-logical/components/CMP-009-side.md").write_text(p.read_text().replace("CMP-003", "CMP-009"))
-    git(tmp, "add", "-A")
-    git(tmp, "commit", "-q", "-m", "side branch adds CMP-009")
-    git(tmp, "checkout", "-q", "-")
-    check("next_id counts IDs added on other branches (--all)",
+    check(".hub/counters.json advances to 3",
+          json.loads((tmp / ".hub/counters.json").read_text()).get("CMP") == 3)
+    (tmp / ".hub/counters.json").write_text(json.dumps({"CMP": 9}) + "\n")
+    check("next_id respects a higher .hub/counters.json mark",
           next_id(tmp / "design", "CMP") == "CMP-010", next_id(tmp / "design", "CMP"))
-
-    fresh_hub(tmp)
-    new(tmp, "cmp", "Billing Service")
-    inside_git = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=tmp,
-                                capture_output=True, text=True).returncode == 0
-    check("next_id falls back to files on disk outside a git repo",
-          not inside_git and next_id(tmp / "design", "CMP") == "CMP-002", f"inside_git={inside_git}")
-    real_run = new_entity.subprocess.run
-
-    def no_git(*a, **k):
-        raise FileNotFoundError("git")
-    new_entity.subprocess.run = no_git
-    try:
-        check("next_id falls back when git is not installed", next_id(tmp / "design", "CMP") == "CMP-002")
-    finally:
-        new_entity.subprocess.run = real_run
-    no_git_env = dict(os.environ, PATH=str(Path(sys.executable).parent))
-    proc = subprocess.run([sys.executable, str(SCRIPT), "--root", str(tmp), "--type", "cmp", "--title", "No Git",
-                           "--no-index"], capture_output=True, text=True, env=no_git_env)
-    check("new_entity.py runs with git missing from PATH",
-          proc.returncode == 0 and created(proc, tmp) is not None and created(proc, tmp).name.startswith("CMP-002-"),
-          proc.stdout + proc.stderr)
+    (tmp / ".hub/counters.json").unlink()
+    check("next_id works cleanly when .hub/counters.json does not exist yet",
+          next_id(tmp / "design", "CMP") == "CMP-004", next_id(tmp / "design", "CMP"))
+    repo_counters = json.loads((ROOT / ".hub/counters.json").read_text(encoding="utf-8"))
+    check("repo .hub/counters.json covers every non-singleton entity in design/",
+          repo_counters.get("CMP", 0) >= 1 and repo_counters.get("REV", 0) >= 3 and "SYS" not in repo_counters,
+          str(repo_counters))
 
     # --- --altitude and altitude derived from --target ---
     fresh_hub(tmp)
@@ -339,6 +320,18 @@ with tempfile.TemporaryDirectory() as d:
           "Not CMP-0010, XCMP-001, CMP-001a or CMP-001-legacy." in text, text)
     check("--no-index skips the index", not (tmp / "INDEX.md").exists())
     check("hub passes validate.py after renumbering a component", hub_errors(tmp) == [], "; ".join(hub_errors(tmp)))
+    check("renumber advances .hub/counters.json to 5",
+          json.loads((tmp / ".hub/counters.json").read_text()).get("CMP") == 5)
+    moved.unlink()
+    check("next_id does not reuse a renumbered-then-deleted ID",
+          next_id(tmp / "design", "CMP") == "CMP-006", next_id(tmp / "design", "CMP"))
+    bad_reuse = renumber(tmp, "CMP-002", "CMP-004")
+    check("renumber refuses a --new ID at or below .hub/counters.json high-water mark",
+          bad_reuse.returncode == 1 and "high-water mark" in bad_reuse.stderr, bad_reuse.stdout + bad_reuse.stderr)
+    # Restore CMP-005 for the contract test below
+    renumber_hub()
+    renumber(tmp, "CMP-001", "CMP-005", "--no-index")
+    ledger = tmp / "design/02-logical/components/CMP-002-ledger.md"
 
     proc = renumber(tmp, "CTR-001", "CTR-004")
     cdir = tmp / "design/02-logical/contracts"

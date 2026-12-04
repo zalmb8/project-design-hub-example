@@ -186,6 +186,12 @@ checks = {
     "system and review sets are unchanged": X["status_sets"]["system"] == {"statuses": ["draft", "in_review", "approved"], "inactive": []}
         and X["status_sets"]["review"] == {"statuses": ["open", "resolved"], "inactive": []},
     "placeholder owner is an error": X["graph_rules"]["disallow_placeholder_owner"]["severity"] == "error",
+    "approved_requires_review excludes NFR": "NFR" not in X["graph_rules"]["approved_requires_review"]["types"],
+    "upstream_must_be_live covers active and accepted": {"active", "accepted"}.issubset(
+        set(X["graph_rules"]["upstream_must_be_live"]["source_statuses"])),
+    "unresolved_blockers treats retired blockers as closed": {"superseded", "deprecated", "rejected"}.issubset(
+        set(X["graph_rules"]["unresolved_blockers"]["resolved_statuses"])),
+    "open_governance_on_live_target covers accepted": "accepted" in X["graph_rules"]["open_governance_on_live_target"]["target_statuses"],
 }
 for name, ok in checks.items():
     fails += not ok

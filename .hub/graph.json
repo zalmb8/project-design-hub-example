@@ -7,7 +7,7 @@
       "altitude": "logical",
       "status": "accepted",
       "owner": "@zalmb8",
-      "updated": "2026-11-30",
+      "updated": "2026-12-04",
       "path": "design/governance/decisions/ADR-001-use-postgresql-for-billing-ledger-persistence.md",
       "links": {},
       "reverse_links": {
@@ -88,7 +88,7 @@
       "altitude": "logical",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-11-30",
+      "updated": "2026-12-04",
       "path": "design/02-logical/domain-models/DOM-001-invoice.md",
       "links": {
         "parent": [
@@ -147,7 +147,7 @@
       "altitude": "foundation",
       "status": "active",
       "owner": "@zalmb8",
-      "updated": "2026-11-30",
+      "updated": "2026-12-04",
       "path": "design/00-foundations/guardrails/NFR-001-api-authentication.md",
       "links": {},
       "reverse_links": {

@@ -40,7 +40,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
+try:
+    import yaml
+except ModuleNotFoundError as exc:
+    sys.exit(f"ERROR: Missing Python dependency '{exc.name}'. Install dev dependencies with:\n"
+             "  make setup   (or: pip install -r requirements-dev.txt)")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:  # Reuse the validator's strict loader (duplicate keys are errors) and delimiter rule.
@@ -122,7 +126,15 @@ def changed_files(root: Path, diff_base: str, head: str | None) -> list[tuple[st
     return entries
 
 
-def load_xhub(root: Path) -> dict[str, Any]:
+def load_xhub(root: Path, base_commits: list[str]) -> dict[str, Any]:
+    """Load x-hub from the base commit's .hub/schema.json so a PR cannot exempt itself."""
+    for commit in reversed(base_commits):  # prefer base_tip, then merge-base
+        text = show(root, commit, ".hub/schema.json")
+        if text is not None:
+            try:
+                return json.loads(text).get("x-hub", {})
+            except ValueError:
+                continue
     try:
         return json.loads((root / ".hub" / "schema.json").read_text(encoding="utf-8")).get("x-hub", {})
     except (OSError, ValueError):
@@ -149,7 +161,7 @@ def check(root: Path, base: str, head: str | None) -> tuple[list[str], list[str]
                      f"diffing against '{base}' directly.")
     base_commits = [diff_base] if diff_base == base_tip else [diff_base, base_tip]
 
-    xhub = load_xhub(root)
+    xhub = load_xhub(root, base_commits)
     exempt = set(xhub.get("exempt_files", []))
     contract_exts = xhub.get("contract_specs", {}).get("extensions", DEFAULT_CONTRACT_EXTS)
 

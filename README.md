@@ -60,7 +60,7 @@ make check-diff BASE=main
 | Command | Script | What it does |
 | :--- | :--- | :--- |
 | `make setup` | — | Creates `.venv`; installs `requirements-dev.lock` with `--require-hashes` on Python 3.12+, else `requirements-dev.txt`. |
-| `make new` | `scripts/new_entity.py` | Scaffolds from `.hub/templates/`; IDs are never reused (checks `design/` and `git log --all`). Variables: `TYPE`, `TITLE`, `OWNER`, `PARENT`, `TARGET`, `IMPLEMENTS`, `ALTITUDE`. |
+| `make new` | `scripts/new_entity.py` | Scaffolds from `.hub/templates/`; IDs are never reused (tracks high-water marks in `.hub/counters.json`). Variables: `TYPE`, `TITLE`, `OWNER`, `PARENT`, `TARGET`, `IMPLEMENTS`, `ALTITUDE`. |
 | `make validate` / `make validate-strict` | `scripts/validate.py [--strict]` | JSON Schema plus every rule in `x-hub.graph_rules`; `--strict` treats warnings as errors. |
 | `make index` | `scripts/build_index.py` | Writes `INDEX.md` (with `Links` and `Reverse Links` columns) and `.hub/graph.json`. |
 | `make lint` | `markdownlint-cli2` | Lints `*.md`, `design/**`, `skills/**`, `.hub/templates/**` with `.markdownlint.json`, like CI. |

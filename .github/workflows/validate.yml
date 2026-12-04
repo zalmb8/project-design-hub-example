@@ -8,9 +8,14 @@ on:
     # allow-approved-edit label is added or removed.
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
-# Least privilege: the job only reads the repository.
+# Least privilege: read repo contents and live PR labels for the diff guard.
 permissions:
   contents: read
+  pull-requests: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -44,15 +49,19 @@ jobs:
       - name: Run full hub checks
         run: make check
 
-      - name: Diff guard tests
-        run: python3 tests/test_check_diff.py
-
       - name: Protected-design diff guard
         if: github.event_name == 'pull_request'
         env:
+          GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
-          DESIGN_HUB_ALLOW_APPROVED_EDIT: ${{ contains(github.event.pull_request.labels.*.name, 'allow-approved-edit') && '1' || '0' }}
-        run: python3 scripts/check_diff.py --base "origin/${BASE_REF}"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.labels[].name' | grep -Fxq 'allow-approved-edit'; then
+            export DESIGN_HUB_ALLOW_APPROVED_EDIT=1
+          else
+            export DESIGN_HUB_ALLOW_APPROVED_EDIT=0
+          fi
+          python3 scripts/check_diff.py --base "origin/${BASE_REF}"
 
       # Advisory: reports Python lint findings without failing the build.
       - name: Ruff (advisory)
