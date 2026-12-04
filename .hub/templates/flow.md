@@ -9,7 +9,7 @@ updated: {{DATE}}
 links:
   parent: [SYS-001]
   # involves: [ACT-001]
-  # consumes: [CTR-001, EXT-001]
+  # consumes: [EXT-001]
   # governed_by: [NFR-001, ADR-001]
   # verified_by: [VER-001]
   # blocked_by: [QST-001]

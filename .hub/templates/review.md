@@ -9,14 +9,14 @@ owner: "@handle"
 updated: {{DATE}}
 links:
   affects: [CMP-001] # Target design entity under review
-  # informed_by: [SPK-001, ASM-001]
-  # supersedes: REV-000
+  # informed_by: [SPK-001, ASM-001, QST-001, ADR-001]
 ---
 
 # {{ID}}: {{TITLE}}
 
 ## Review Summary
-- **Pass:** 1
+<!-- Review pass number and overall assessment in 2-3 sentences. Status, verdict and target live in the frontmatter only; do not repeat them here. -->
+-
 
 ## Blockers (Must Fix)
 <!-- Gaps, NFR violations, or contract mismatches that block approval. -->
