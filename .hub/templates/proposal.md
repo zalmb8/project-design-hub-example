@@ -7,6 +7,7 @@ status: open
 owner: "@handle"
 updated: {{DATE}}
 links:
+  # affects: [CMP-001] # Design entity this proposal would change
   # answers: [QST-001]
   # blocked_by: [QST-002, SPK-001]
   # informed_by: [SPK-001, ASM-001]
