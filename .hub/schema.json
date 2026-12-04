@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:design-hub:entity-frontmatter",
   "title": "Design hub entity frontmatter",
-  "description": "Validates the YAML frontmatter of every entity file under design/. The ID prefix selects the entity rules. Links are stored one way only. Rules that need more than one file live under x-hub and are checked by the hub's graph check. Load YAML dates as strings (or serialize them to ISO strings) before validating.",
+  "description": "Validates the YAML frontmatter of every entity file under design/. The ID prefix selects the entity rules. Links are stored one way only. Rules that need more than one file live under x-hub and are checked by the hub's graph check. Only the top-level updated field may be a YAML date: serialize it to an ISO YYYY-MM-DD string (and check it is a real calendar date) before validating. Any other YAML date, such as an unquoted title, must fail as a non-string.",
   "type": "object",
   "required": [
     "id",
@@ -41,7 +41,8 @@
     },
     "title": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "altitude": {
       "enum": [
@@ -333,6 +334,7 @@
       "foundation": {
         "enum": [
           "draft",
+          "in_review",
           "active",
           "deprecated"
         ]
@@ -342,7 +344,8 @@
           "draft",
           "in_review",
           "approved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "logical": {
@@ -350,17 +353,20 @@
           "draft",
           "in_review",
           "approved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "execution": {
         "enum": [
           "draft",
+          "in_review",
           "ready",
           "in_progress",
           "done",
           "blocked",
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "governance": {
@@ -370,7 +376,8 @@
           "accepted",
           "rejected",
           "resolved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "system": {
@@ -390,7 +397,8 @@
         "enum": [
           "open",
           "resolved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       }
     },
@@ -455,10 +463,7 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(NFR)-[0-9]{3,}$"
               }
             },
@@ -545,10 +550,7 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -603,16 +605,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(ACT)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "EXT": {
         "title": "External dependency",
@@ -627,10 +632,7 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -641,16 +643,6 @@
                 "items": {
                   "type": "string",
                   "pattern": "^(SYS)-[0-9]{3,}$"
-                }
-              },
-              "exposes": {
-                "description": "Outbound contracts this entity provides.",
-                "type": "array",
-                "minItems": 1,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "pattern": "^(CTR)-[0-9]{3,}$"
                 }
               },
               "governed_by": {
@@ -695,16 +687,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(EXT)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "FLW": {
         "title": "Flow",
@@ -719,10 +714,7 @@
             "$ref": "#/$defs/status/context"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -742,7 +734,7 @@
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
-                  "pattern": "^(CTR|EXT)-[0-9]{3,}$"
+                  "pattern": "^(EXT)-[0-9]{3,}$"
                 }
               },
               "involves": {
@@ -797,16 +789,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(FLW)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "CMP": {
         "title": "Component",
@@ -821,10 +816,7 @@
             "$ref": "#/$defs/status/logical"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -899,16 +891,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(CMP)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "CTR": {
         "title": "Contract",
@@ -923,10 +918,7 @@
             "$ref": "#/$defs/status/logical"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -936,7 +928,7 @@
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
-                  "pattern": "^(SYS)-[0-9]{3,}$"
+                  "pattern": "^(SYS|EXT)-[0-9]{3,}$"
                 }
               },
               "governed_by": {
@@ -981,21 +973,24 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(CTR)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           },
           "spec": {
             "description": "Path, relative to this file, of the OpenAPI or AsyncAPI document this contract describes.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9._/-]+\\.(ya?ml|json)$"
+            "pattern": "^(?!.*\\.\\.)[A-Za-z0-9._-]+\\.(openapi|asyncapi)\\.(ya?ml|json)$"
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "DOM": {
         "title": "Domain model",
@@ -1010,10 +1005,7 @@
             "$ref": "#/$defs/status/logical"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -1068,16 +1060,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(DOM)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "EPC": {
         "title": "Epic",
@@ -1092,10 +1087,7 @@
             "$ref": "#/$defs/status/execution"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "implements": {
                 "description": "Execution work builds or changes this logical entity.",
@@ -1149,16 +1141,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(EPC)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "implements"
+            ]
           }
         },
+        "required": [
+          "links"
+        ],
         "allOf": [
           {
             "if": {
@@ -1265,16 +1260,14 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(STR)-[0-9]{3,}$"
               }
             },
             "additionalProperties": false,
             "required": [
-              "parent"
+              "parent",
+              "implements"
             ]
           }
         },
@@ -1322,10 +1315,7 @@
             "$ref": "#/$defs/status/execution"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "parent": {
                 "description": "Upward hierarchy: the one node this entity sits under.",
@@ -1370,16 +1360,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(VER)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "parent"
+            ]
           }
         },
+        "required": [
+          "links"
+        ],
         "allOf": [
           {
             "if": {
@@ -1427,10 +1420,7 @@
             "$ref": "#/$defs/status/question"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1443,27 +1433,30 @@
                 }
               },
               "affects": {
-                "description": "Design nodes a review, question or assumption targets.",
+                "description": "Design nodes a review, question, assumption or proposal targets.",
                 "type": "array",
                 "minItems": 1,
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
-                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER)-[0-9]{3,}$"
+                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER|RFC|ADR)-[0-9]{3,}$"
                 }
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(QST)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "affects"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "SPK": {
         "title": "Spike (research)",
@@ -1511,10 +1504,7 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(SPK)-[0-9]{3,}$"
               }
             },
@@ -1576,12 +1566,19 @@
                   "pattern": "^(QST)-[0-9]{3,}$"
                 }
               },
+              "affects": {
+                "description": "Design nodes a review, question, assumption or proposal targets.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER)-[0-9]{3,}$"
+                }
+              },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(RFC)-[0-9]{3,}$"
               }
             },
@@ -1645,10 +1642,7 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(ADR)-[0-9]{3,}$"
               }
             },
@@ -1675,10 +1669,7 @@
             "$ref": "#/$defs/status/governance"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1691,7 +1682,7 @@
                 }
               },
               "affects": {
-                "description": "Design nodes a review, question or assumption targets.",
+                "description": "Design nodes a review, question, assumption or proposal targets.",
                 "type": "array",
                 "minItems": 1,
                 "uniqueItems": true,
@@ -1702,16 +1693,19 @@
               },
               "supersedes": {
                 "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": "string",
                 "pattern": "^(ASM)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "affects"
+            ]
           }
-        }
+        },
+        "required": [
+          "links"
+        ]
       },
       "REV": {
         "title": "Review",
@@ -1732,10 +1726,7 @@
             "$ref": "#/$defs/status/review"
           },
           "links": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "informed_by": {
                 "description": "Research, proposals and assumptions this entity draws on.",
@@ -1744,29 +1735,24 @@
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
-                  "pattern": "^(SPK|RFC|ASM)-[0-9]{3,}$"
+                  "pattern": "^(SPK|RFC|ASM|QST|ADR)-[0-9]{3,}$"
                 }
               },
               "affects": {
-                "description": "Design nodes a review, question or assumption targets.",
+                "description": "Design nodes a review, question, assumption or proposal targets.",
                 "type": "array",
                 "minItems": 1,
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
-                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER)-[0-9]{3,}$"
+                  "pattern": "^(NFR|SYS|ACT|EXT|FLW|CMP|CTR|DOM|EPC|STR|VER|RFC|ADR)-[0-9]{3,}$"
                 }
-              },
-              "supersedes": {
-                "description": "The older entity of the same type that this one replaces (newer points to older).",
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "pattern": "^(REV)-[0-9]{3,}$"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "required": [
+              "affects"
+            ]
           },
           "verdict": {
             "description": "Outcome of the review. status says whether it is still open.",
@@ -1778,13 +1764,14 @@
           }
         },
         "required": [
+          "links",
           "verdict"
         ]
       }
     }
   },
   "x-hub": {
-    "version": 10,
+    "version": 11,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -1798,6 +1785,7 @@
       "foundation": {
         "statuses": [
           "draft",
+          "in_review",
           "active",
           "deprecated"
         ],
@@ -1810,10 +1798,12 @@
           "draft",
           "in_review",
           "approved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ],
         "inactive": [
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "logical": {
@@ -1821,23 +1811,28 @@
           "draft",
           "in_review",
           "approved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ],
         "inactive": [
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "execution": {
         "statuses": [
           "draft",
+          "in_review",
           "ready",
           "in_progress",
           "done",
           "blocked",
-          "superseded"
+          "superseded",
+          "deprecated"
         ],
         "inactive": [
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "governance": {
@@ -1847,11 +1842,13 @@
           "accepted",
           "rejected",
           "resolved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ],
         "inactive": [
           "rejected",
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       },
       "system": {
@@ -1873,10 +1870,12 @@
         "statuses": [
           "open",
           "resolved",
-          "superseded"
+          "superseded",
+          "deprecated"
         ],
         "inactive": [
-          "superseded"
+          "superseded",
+          "deprecated"
         ]
       }
     },
@@ -2035,7 +2034,8 @@
             "CMP"
           ],
           "CTR": [
-            "SYS"
+            "SYS",
+            "EXT"
           ],
           "DOM": [
             "CMP",
@@ -2062,7 +2062,6 @@
         },
         "consumes": {
           "FLW": [
-            "CTR",
             "EXT"
           ],
           "CMP": [
@@ -2076,9 +2075,6 @@
           ]
         },
         "exposes": {
-          "EXT": [
-            "CTR"
-          ],
           "CMP": [
             "CTR"
           ]
@@ -2299,7 +2295,9 @@
           "REV": [
             "SPK",
             "RFC",
-            "ASM"
+            "ASM",
+            "QST",
+            "ADR"
           ]
         },
         "answers": {
@@ -2325,7 +2323,9 @@
             "DOM",
             "EPC",
             "STR",
-            "VER"
+            "VER",
+            "RFC",
+            "ADR"
           ],
           "QST": [
             "NFR",
@@ -2338,9 +2338,24 @@
             "DOM",
             "EPC",
             "STR",
-            "VER"
+            "VER",
+            "RFC",
+            "ADR"
           ],
           "ASM": [
+            "NFR",
+            "SYS",
+            "ACT",
+            "EXT",
+            "FLW",
+            "CMP",
+            "CTR",
+            "DOM",
+            "EPC",
+            "STR",
+            "VER"
+          ],
+          "RFC": [
             "NFR",
             "SYS",
             "ACT",
@@ -2361,13 +2376,47 @@
       "targets_must_exist": true,
       "no_self_links": true,
       "no_parent_cycles": true,
+      "no_supersedes_cycles": true,
+      "no_informed_by_cycles": true,
+      "no_self_expose_consume": {
+        "description": "A component cannot both expose and consume the same contract."
+      },
       "superseded_status_requires_inbound": "supersedes",
-      "resolved_question_requires_inbound": "answers",
+      "supersedes_target_must_be_retired": {
+        "description": "A live entity that supersedes another must find it retired; the two must not both claim to be the truth.",
+        "source_statuses": [
+          "approved",
+          "active",
+          "ready",
+          "in_progress",
+          "done",
+          "accepted",
+          "resolved"
+        ],
+        "retired_statuses": [
+          "superseded",
+          "deprecated"
+        ]
+      },
+      "superseded_successor_must_not_be_rejected": {
+        "description": "A superseded entity cannot be replaced by a rejected successor; un-supersede it instead.",
+        "rejected_statuses": [
+          "rejected"
+        ]
+      },
+      "resolved_question_requires_inbound": {
+        "description": "A resolved question needs an accepted or resolved ADR, SPK or RFC that answers it.",
+        "link": "answers",
+        "answer_statuses": [
+          "accepted",
+          "resolved"
+        ]
+      },
       "max_inbound": {
         "supersedes": 1
       },
       "blocking_reviews": {
-        "description": "An open review with a blocking verdict keeps each affects target from being approved or ready.",
+        "description": "An open review with a blocking verdict keeps each affects target from being approved, ready, active, in progress, done or accepted.",
         "review_statuses": [
           "open"
         ],
@@ -2377,15 +2426,84 @@
         ],
         "target_statuses": [
           "approved",
+          "ready",
+          "active",
+          "in_progress",
+          "done",
+          "accepted"
+        ]
+      },
+      "approved_requires_review": {
+        "description": "An approved or ready design entity should have a resolved review with verdict approved.",
+        "severity": "warning",
+        "types": [
+          "NFR",
+          "SYS",
+          "ACT",
+          "EXT",
+          "FLW",
+          "CMP",
+          "CTR",
+          "DOM",
+          "EPC",
+          "STR",
+          "VER"
+        ],
+        "source_statuses": [
+          "approved",
           "ready"
+        ],
+        "review_statuses": [
+          "resolved"
+        ],
+        "verdicts": [
+          "approved"
+        ]
+      },
+      "review_altitude_matches_target": {
+        "description": "A review should work at the same altitude as each entity it affects.",
+        "severity": "warning"
+      },
+      "open_governance_on_live_target": {
+        "description": "An open question or assumption against an entity that is already live means that entity's truth is in doubt.",
+        "severity": "warning",
+        "types": [
+          "QST",
+          "ASM"
+        ],
+        "source_statuses": [
+          "open"
+        ],
+        "target_statuses": [
+          "approved",
+          "ready",
+          "active",
+          "in_progress"
+        ]
+      },
+      "disallow_placeholder_owner": {
+        "description": "A live entity must name a real owner, not the template placeholder.",
+        "placeholder": "@handle",
+        "severity": "warning",
+        "source_statuses": [
+          "approved",
+          "active",
+          "ready",
+          "in_progress",
+          "done",
+          "accepted",
+          "resolved"
         ]
       },
       "unresolved_blockers": {
-        "description": "An entity cannot be approved, ready or in progress while any blocked_by target is still unresolved.",
+        "description": "An entity cannot be approved, ready, in progress, done, active or accepted while any blocked_by target is still unresolved.",
         "source_statuses": [
           "approved",
           "ready",
-          "in_progress"
+          "in_progress",
+          "done",
+          "active",
+          "accepted"
         ],
         "resolved_statuses": [
           "resolved",
@@ -2393,25 +2511,36 @@
         ]
       },
       "upstream_must_be_live": {
-        "description": "Approval flows top-down: an approved or ready entity cannot sit under, or implement, an entity that is still draft or in review.",
+        "description": "Approval flows top-down: a live entity cannot sit under, implement, depend on or be verified by an entity that is still draft, in review, blocked or open.",
         "source_statuses": [
           "approved",
-          "ready"
+          "ready",
+          "in_progress",
+          "done"
         ],
         "links": [
           "parent",
-          "implements"
+          "implements",
+          "governed_by",
+          "consumes",
+          "exposes",
+          "involves",
+          "verified_by"
         ],
         "target_statuses": [
           "draft",
-          "in_review"
+          "in_review",
+          "blocked",
+          "open"
         ]
       },
       "no_dependency_on_inactive": {
-        "description": "An approved or ready entity cannot depend on an inactive (retired or rejected) entity.",
+        "description": "An approved, ready, active or in-progress entity cannot depend on an inactive (retired or rejected) entity. done is exempt: it is a historical record.",
         "source_statuses": [
           "approved",
-          "ready"
+          "ready",
+          "active",
+          "in_progress"
         ],
         "links": [
           "parent",
@@ -2429,9 +2558,30 @@
           "supersedes"
         ]
       },
+      "epic_done_requires_children_done": {
+        "description": "An epic cannot be done while a non-retired child story is not done or a non-retired child verification is unfinished.",
+        "retired_statuses": [
+          "superseded",
+          "deprecated"
+        ],
+        "story_done_statuses": [
+          "done"
+        ],
+        "verification_unfinished_statuses": [
+          "draft",
+          "in_review",
+          "blocked"
+        ]
+      },
       "file_must_match_type_path": true,
       "id_must_match_filename": true,
-      "spec_file_must_exist": true
+      "spec_file_must_exist": {
+        "description": "A CTR spec names a file beside it with the CTR's own basename and an allowed extension, holding a non-empty OpenAPI or AsyncAPI mapping.",
+        "top_level_keys": {
+          ".openapi.": "openapi",
+          ".asyncapi.": "asyncapi"
+        }
+      }
     }
   }
 }
