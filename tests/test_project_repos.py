@@ -450,6 +450,39 @@ def main():
             f"errs={errs}",
         )
 
+        # External root using --schema resolves project.schema.json beside --schema without duplicating schemas
+        ext = Path(d) / "external-hub"
+        build_hub(
+            ext,
+            base_entities(cmp_extra={"repos": ["billing-api"]}, epc_extra={"repos": ["billing-api"]}),
+            project_yaml=VALID_PROJECT_YAML,
+            include_project_schema=False,
+        )
+        (ext / ".hub" / "schema.json").unlink()
+        root_schema = ROOT / ".hub" / "schema.json"
+        proc_ext_ok = run_cmd(VALIDATE_CMD, ext, "--strict", "--schema", str(root_schema))
+        case(
+            "external root with --schema resolves project.schema.json beside --schema",
+            proc_ext_ok.returncode == 0,
+            proc_ext_ok.stderr,
+        )
+        proc_ext_idx = run_cmd(BUILD_INDEX_CMD, ext, "--schema", str(root_schema))
+        ext_graph = json.loads((ext / ".hub" / "graph.json").read_text(encoding="utf-8")) if proc_ext_idx.returncode == 0 else {}
+        case(
+            "build_index.py with --schema surfaces project/repos for external root",
+            proc_ext_idx.returncode == 0
+            and ext_graph.get("project") == "Billing Platform"
+            and ext_graph.get("entities", {}).get("CMP-001", {}).get("repos") == ["billing-api"],
+            proc_ext_idx.stderr,
+        )
+        (ext / ".hub" / "project.yaml").write_text('repos:\n  billing-api:\n    url: "TODO"\n', encoding="utf-8")
+        proc_ext_bad = run_cmd(VALIDATE_CMD, ext, "--schema", str(root_schema))
+        case(
+            "external root with --schema enforces project.schema.json on invalid project.yaml",
+            proc_ext_bad.returncode == 1 and "billing-api.url" in proc_ext_bad.stderr,
+            proc_ext_bad.stderr,
+        )
+
         # build_index.py exits 1 cleanly when project.yaml has duplicate keys
         build_hub(
             tmp,

@@ -5,7 +5,7 @@ Every key in x-hub.graph_rules is implemented here; an unknown key is an error a
 key is a warning, so the schema and this script cannot drift apart silently. A rule whose config
 has "severity": "warning" reports warnings; every other rule reports errors.
 
-Usage: python3 scripts/validate.py [--root PATH] [--strict]
+Usage: python3 scripts/validate.py [--root PATH] [--schema PATH] [--strict]
 Exits 1 on any error. Warnings are printed but do not fail the run unless --strict is given.
 """
 
@@ -156,8 +156,12 @@ def iter_link_targets(links: dict[str, Any] | None) -> list[tuple[str, str]]:
     return pairs
 
 
-def load_schema(root: Path) -> dict[str, Any]:
-    return json.loads((root / ".hub" / "schema.json").read_text(encoding="utf-8"))
+def load_schema(root: Path, schema_path: Path | None = None) -> dict[str, Any]:
+    path = schema_path if schema_path is not None else root / ".hub" / "schema.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("Schema must be a JSON object.")
+    return data
 
 
 def parse_project_config(root: Path) -> tuple[dict[str, Any] | None, str | None]:
@@ -194,8 +198,20 @@ def _non_string_keys(obj: Any, prefix: str = "") -> list[str]:
     return errs
 
 
-def validate_project_config(root: Path) -> tuple[bool, bool, set[str], list[str]]:
-    """Validate optional .hub/project.yaml against .hub/project.schema.json.
+def resolve_project_schema_path(root: Path, schema_path: Path | None = None) -> Path:
+    """Locate project.schema.json beside schema_path (when --schema is passed), else under root."""
+    if schema_path is not None:
+        beside_schema = schema_path.parent / PROJECT_SCHEMA_REL.name
+        if beside_schema.is_file():
+            return beside_schema
+    return root / PROJECT_SCHEMA_REL
+
+
+def validate_project_config(
+    root: Path,
+    schema_path: Path | None = None,
+) -> tuple[bool, bool, set[str], list[str]]:
+    """Validate optional .hub/project.yaml against project.schema.json.
 
     Returns (exists, valid, declared_repos, errors).
     """
@@ -208,12 +224,12 @@ def validate_project_config(root: Path) -> tuple[bool, bool, set[str], list[str]
     key_errs = _non_string_keys(data)
     if key_errs:
         return True, False, set(), key_errs
-    schema_path = root / PROJECT_SCHEMA_REL
-    if not schema_path.is_file():
+    proj_schema_path = resolve_project_schema_path(root, schema_path)
+    if not proj_schema_path.is_file():
         return True, False, set(), [
             f"{PROJECT_SCHEMA_REL.as_posix()}: Schema not found; run python3 scripts/gen_schema.py."
         ]
-    proj_schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    proj_schema = json.loads(proj_schema_path.read_text(encoding="utf-8"))
     proj_validator = Draft202012Validator(proj_schema)
     errs: list[str] = []
     for e in sorted(proj_validator.iter_errors(data), key=lambda err_item: list(err_item.path)):
@@ -274,9 +290,18 @@ def spec_problem(path: Path, spec: str, extensions: list[str], top_level_keys: d
     return None
 
 
-def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
+def validate(
+    root: Path,
+    schema_path: Path | None = None,
+    schema: dict[str, Any] | None = None,
+) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
     """Return (errors, warnings, valid entities by ID) for the hub at root."""
-    schema = load_schema(root)
+    resolved_schema = schema_path if schema_path is not None else root / ".hub" / "schema.json"
+    schema = schema if schema is not None else load_schema(root, resolved_schema)
+    try:
+        schema_label = str(resolved_schema.relative_to(root))
+    except ValueError:
+        schema_label = str(resolved_schema)
     xhub = schema.get("x-hub", {})
     rules = enabled_rules(schema)
     types = xhub.get("types", {})
@@ -287,10 +312,10 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
     errors: list[str] = []
     warnings: list[str] = []
     for name in sorted(set(rules) - IMPLEMENTED_RULES):
-        errors.append(f".hub/schema.json: graph rule '{name}' is not implemented by scripts/validate.py.")
+        errors.append(f"{schema_label}: graph rule '{name}' is not implemented by scripts/validate.py.")
     for name, value in sorted(xhub.get("graph_rules", {}).items()):
         if not value:
-            warnings.append(f".hub/schema.json: graph rule '{name}' is disabled.")
+            warnings.append(f"{schema_label}: graph rule '{name}' is disabled.")
 
     def report(rule: Any, message: str) -> None:
         """Record message as a warning or an error, per the rule's severity (default error)."""
@@ -301,7 +326,9 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
     paths: dict[str, Path] = {}
     known_ids: dict[str, Path] = {}  # every ID seen, even on schema-invalid files, so links to them are not "broken"
 
-    project_exists, project_valid, declared_repos, project_errors = validate_project_config(root)
+    project_exists, project_valid, declared_repos, project_errors = validate_project_config(
+        root, schema_path=schema_path
+    )
     errors.extend(project_errors)
 
     # Pass 1: parse frontmatter and run per-file JSON Schema validation
@@ -610,14 +637,23 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate design/ against .hub/schema.json.")
     parser.add_argument("--root", type=Path, default=ROOT, help="Hub root (default: this repo).")
+    parser.add_argument("--schema", type=Path, default=None,
+                        help="Schema JSON path (default: <root>/.hub/schema.json).")
     parser.add_argument("--strict", action="store_true", help="Treat warnings as errors (exit 1 if any).")
     args = parser.parse_args(argv)
 
-    if not (args.root / ".hub" / "schema.json").exists():
-        print(f"ERROR: Schema not found at {args.root / '.hub' / 'schema.json'}", file=sys.stderr)
+    schema_path = args.schema if args.schema is not None else args.root / ".hub" / "schema.json"
+    if not schema_path.is_file():
+        print(f"ERROR: Schema not found at {schema_path}", file=sys.stderr)
         return 1
 
-    errors, warnings, entities = validate(args.root)
+    try:
+        schema = load_schema(args.root, schema_path)
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"ERROR: Could not load schema at {schema_path}: {exc}", file=sys.stderr)
+        return 1
+
+    errors, warnings, entities = validate(args.root, schema_path=schema_path, schema=schema)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     if errors:
@@ -629,7 +665,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Validation failed in --strict mode: {len(warnings)} warning(s) treated as errors.", file=sys.stderr)
         return 1
 
-    rule_count = len(enabled_rules(load_schema(args.root)))
+    rule_count = len(enabled_rules(schema))
     print(f"OK: Validated {len(entities)} entity file(s) "
           f"(schema + {rule_count} cross-file rules, {len(warnings)} warning(s)).")
     return 0

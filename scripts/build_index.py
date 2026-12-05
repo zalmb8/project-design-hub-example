@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate .hub/graph.json and INDEX.md from design/ frontmatter.
 
-Usage: python3 scripts/build_index.py [--check] [--root PATH]
+Usage: python3 scripts/build_index.py [--check] [--root PATH] [--schema PATH]
 Run scripts/validate.py first; this script assumes valid frontmatter, but it still refuses
 to build when two files declare the same id.
 """
@@ -106,8 +106,12 @@ def spec_path(path: Path, spec: str, root: Path) -> str:
         raise ValueError(f"{path.relative_to(root).as_posix()}: spec '{spec}' resolves outside the hub root") from None
 
 
-def build_graph(root: Path, schema: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
-    schema = schema if schema is not None else load_schema(root)
+def build_graph(
+    root: Path,
+    schema: dict[str, Any] | None = None,
+    schema_path: Path | None = None,
+) -> dict[str, dict[str, Any]]:
+    schema = schema if schema is not None else load_schema(root, schema_path)
     key_order = _link_key_order(schema)
     nodes: dict[str, dict[str, Any]] = {}
     reverse_map: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
@@ -195,8 +199,12 @@ def format_links(links: dict[str, Any]) -> str:
     return escape_cell("; ".join(parts)) if parts else "—"
 
 
-def render_index_md(nodes: dict[str, dict[str, Any]], schema: dict[str, Any] | None = None) -> str:
-    schema = schema if schema is not None else load_schema(ROOT)
+def render_index_md(
+    nodes: dict[str, dict[str, Any]],
+    schema: dict[str, Any] | None = None,
+    schema_path: Path | None = None,
+) -> str:
+    schema = schema if schema is not None else load_schema(ROOT, schema_path)
     sections = layer_order(schema)
 
     unplaced = [n["id"] for n in nodes.values() if sum(n["type"] in types for _, types in sections) != 1]
@@ -248,19 +256,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true",
                         help="Exit non-zero if INDEX.md or .hub/graph.json is out of date.")
     parser.add_argument("--root", type=Path, default=ROOT, help="Hub root (default: this repo).")
+    parser.add_argument("--schema", type=Path, default=None,
+                        help="Schema JSON path (default: <root>/.hub/schema.json).")
     args = parser.parse_args(argv)
     root = args.root
+    schema_path = args.schema if args.schema is not None else root / ".hub" / "schema.json"
     graph_path = root / ".hub" / "graph.json"
     index_path = root / "INDEX.md"
 
     try:
-        schema = load_schema(root)
+        schema = load_schema(root, schema_path)
         project_meta = build_project_metadata(root)
         nodes = build_graph(root, schema)
         index_text = render_index_md(nodes, schema)
         graph_doc: dict[str, Any] = {**project_meta, "entities": nodes}
         graph_text = json.dumps(graph_doc, indent=2, ensure_ascii=False) + "\n"
-    except (ValueError, KeyError, OSError, TypeError) as exc:
+    except (ValueError, TypeError, KeyError, OSError) as exc:
         print(f"ERROR: {exc}. Run 'make validate' first.", file=sys.stderr)
         return 1
 
@@ -273,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         print("OK: INDEX.md and .hub/graph.json are up to date.")
         return 0
 
+    graph_path.parent.mkdir(parents=True, exist_ok=True)
     graph_path.write_text(graph_text, encoding="utf-8")
     index_path.write_text(index_text, encoding="utf-8")
     print(f"Generated {graph_path.relative_to(root)} and {index_path.relative_to(root)} ({len(nodes)} entities).")

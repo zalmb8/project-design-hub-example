@@ -9,7 +9,7 @@ make setup   # creates .venv; installs requirements-dev.lock (--require-hashes) 
 make help    # lists every target and its variables
 ```
 
-Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre-commit-config.yaml` (schema freshness, validation, index freshness, markdownlint) on each commit.
+Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre-commit-config.yaml` (schema freshness, validation, index freshness, and markdownlint for both root `design/` and `examples/billing-mvp/`) on each commit.
 
 ## Core Principles
 
@@ -115,22 +115,28 @@ IDs are allocated sequentially, so two branches created at the same time can bot
   ```
 
   `renumber.py` renames the file (and a `CTR`'s spec file), rewrites every whole-token reference under `design/`, advances `.hub/counters.json`, and regenerates the index. It refuses `SYS-001`, a type change, a `NEW` that is taken or at/below `.hub/counters.json`'s high-water mark, and an `OLD` held by two files—so if both `CMP-002` files already sit side by side after a merge, rename yours to the next free ID by hand first, then run `make index` and `make check`. Pick `NEW` as one past the highest ID used on either branch.
-- **Generated index & counter merge conflicts:** `INDEX.md`, `.hub/graph.json`, and `.hub/counters.json` are marked `linguist-generated=true` in `.gitattributes`. Never hand-merge `INDEX.md` or `.hub/graph.json`:
+- **Generated index & counter merge conflicts:** `INDEX.md`, `.hub/graph.json`, and `.hub/counters.json` (along with their counterparts under `examples/*/`) are marked `linguist-generated=true` in `.gitattributes`. Never hand-merge `INDEX.md` or `.hub/graph.json`:
 
   ```bash
   git checkout --ours INDEX.md .hub/graph.json && make index
   ```
 
-  If `.hub/counters.json` conflicts, keep the larger integer for each prefix.
+  If `examples/billing-mvp/` is updated or its generated index conflicts, rebuild it against the root schema:
+
+  ```bash
+  python3 scripts/build_index.py --root examples/billing-mvp --schema .hub/schema.json
+  ```
+
+  If `.hub/counters.json` (or `examples/billing-mvp/.hub/counters.json`) conflicts, keep the larger integer for each prefix.
 
 ---
 
 ## Pull Request Checklist
 
-Before opening a PR that modifies `design/`:
+Before opening a PR that modifies `design/` or `examples/billing-mvp/`:
 
-- [ ] `make check` passes (schema freshness, validation, index freshness, Markdown lint, all seven test suites). CI runs the same command.
+- [ ] `make check` passes (schema freshness, validation, index freshness, Markdown lint, and all seven test suites, covering both root `design/` and `examples/billing-mvp/`). CI runs the same command.
 - [ ] `make check-diff` passes, or the PR carries the `allow-approved-edit` label with a reason.
-- [ ] `INDEX.md` and `.hub/graph.json` are up to date (`make index`; `make new` and `make renumber` refresh them automatically).
+- [ ] `INDEX.md` and `.hub/graph.json` are up to date (`make index`; `make new` and `make renumber` refresh them automatically; for `examples/billing-mvp/`, run `python3 scripts/build_index.py --root examples/billing-mvp --schema .hub/schema.json`).
 - [ ] Any `approved` or `ready` entity has no open `changes_requested` or `blocked` `REV` pointing to it, and ideally a `resolved` `REV` with `verdict: approved` (`make validate-strict`).
 - [ ] Any `resolved` `QST` has an `accepted` or `resolved` `ADR`, `SPK`, or `RFC` linked via `answers`.
