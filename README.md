@@ -70,7 +70,7 @@ make check-diff BASE=main
 | `make new` | `scripts/new_entity.py` | Scaffolds from `.hub/templates/`; IDs are never reused (tracks high-water marks in `.hub/counters.json`). Variables: `TYPE`, `TITLE`, `OWNER`, `PARENT`, `TARGET`, `IMPLEMENTS`, `ALTITUDE`. |
 | `make validate` / `make validate-strict` | `scripts/validate.py [--strict] [--schema PATH]` | JSON Schema plus every rule in `x-hub.graph_rules`; `--strict` treats warnings as errors. |
 | `make index` | `scripts/build_index.py [--schema PATH]` | Writes `INDEX.md` (with `Links` and `Reverse Links` columns) and `.hub/graph.json`. |
-| `make lint` | `markdownlint-cli2` | Lints `*.md`, `design/**`, `examples/**`, `skills/**`, `.hub/templates/**` with `.markdownlint.json`, like CI. |
+| `make lint` | `markdownlint-cli2` | Lints `*.md`, `design/**`, `examples/**`, `skills/**`, `.hub/templates/**`, `.github/PULL_REQUEST_TEMPLATE.md` with `.markdownlint.json`, like CI. |
 | `make test` | `tests/*.py` | Runs all eight test suites. |
 | `make check` | — | `gen_schema.py --check`, `validate.py` and `build_index.py --check` (for both root and `examples/billing-mvp`), `make lint`, `make test`. |
 | `make check-diff` | `scripts/check_diff.py` | Protected-design diff guard. `BASE=` (default `main`); `ALLOW=1` for an authorized edit (CI: `allow-approved-edit` PR label). |
@@ -89,7 +89,10 @@ pip install "design-hub @ git+https://github.com/<owner>/<framework-repo>.git@v0
 # Bootstrap a new thin project design hub
 design-hub init ./my-hub --project "My Project" --owner "@my-org/arch" --framework-repo "<owner>/<framework-repo>" --ref "v0.1.0"
 
-# Upgrade framework-managed docs (AGENTS.md, skills/, etc.) after bumping the tag
+# Configure GitHub ruleset, override label, and auto-delete branches (preview with --dry-run)
+design-hub github-setup --repo "<owner>/my-hub" --team
+
+# Upgrade framework-managed docs (AGENTS.md, PR template, skills/, etc.) after bumping the tag
 design-hub sync
 ```
 

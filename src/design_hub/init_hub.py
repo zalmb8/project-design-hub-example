@@ -72,11 +72,11 @@ def _render_makefile() -> str:
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 DESIGN_HUB ?= $(if $(wildcard .venv/bin/design-hub),.venv/bin/design-hub,design-hub)
 
-MD_GLOBS := "*.md" "design/**/*.md" "skills/**/*.md"
+MD_GLOBS := "*.md" "design/**/*.md" "skills/**/*.md" ".github/PULL_REQUEST_TEMPLATE.md"
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup validate validate-strict index new renumber check check-diff sync lint
+.PHONY: help setup validate validate-strict index new renumber check check-diff sync github-setup lint
 
 help: ## Show this summary of targets and variables
 	@echo 'Project Design Hub: make targets'
@@ -89,6 +89,7 @@ help: ## Show this summary of targets and variables
 	@echo '  make renumber        OLD=CMP-002 NEW=CMP-003 [DRY_RUN=1]'
 	@echo '  make check-diff      [BASE=main] [ALLOW=1]   (ALLOW=1 passes --allow-approved-edit)'
 	@echo '  make sync            [CHECK=1] [DRY_RUN=1]'
+	@echo '  make github-setup    [REPO=owner/repo] [TEAM=1] [DRY_RUN=1]'
 
 setup: ## Create .venv and install the pinned design-hub CLI from requirements-hub.txt
 	@if [ ! -x .venv/bin/python ]; then python3 -m venv .venv; fi
@@ -135,9 +136,15 @@ sync: ## Sync framework-managed docs (AGENTS.md, skills/, etc.) with installed d
 	case "$$DRY_RUN" in 1|true|yes) flags="$$flags --dry-run" ;; esac; \\
 	$(DESIGN_HUB) sync $$flags
 
+github-setup: ## Configure GitHub branch ruleset, override label, and auto-delete branches
+	@flags=""; \\
+	case "$$TEAM" in 1|true|yes) flags="$$flags --team" ;; esac; \\
+	case "$$DRY_RUN" in 1|true|yes) flags="$$flags --dry-run" ;; esac; \\
+	$(DESIGN_HUB) github-setup $${REPO:+--repo "$$REPO"} $$flags
+
 define LINT_FALLBACK
 import glob, sys
-globs = ["*.md", "design/**/*.md", "skills/**/*.md"]
+globs = ["*.md", "design/**/*.md", "skills/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]
 files = sorted({f for g in globs for f in glob.glob(g, recursive=True)})
 problems = []
 for name in files:
@@ -172,7 +179,30 @@ check: ## Run hub validation, index freshness, managed-doc sync check, and Markd
 """
 
 
-def _render_ci_workflow(framework_repo: str, ref: str) -> str:
+def _render_codeowners(owner: str) -> str:
+    lines = [
+        "# Design-hub governance and high-altitude architecture owners.",
+    ]
+    if owner == "@handle":
+        lines.append(
+            "# TODO: Replace @handle with your real GitHub @handle or @org/team before enabling CODEOWNERS review."
+        )
+    lines.extend(
+        [
+            f"/design/00-foundations/ {owner}",
+            f"/design/01-context/ {owner}",
+            f"/.hub/project.yaml {owner}",
+            f"/.github/ {owner}",
+            f"/AGENTS.md {owner}",
+            f"/CLAUDE.md {owner}",
+            f"/skills/ {owner}",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _render_ci_workflow(framework_repo: str, ref: str, *, strict: bool = False) -> str:
+    strict_line = "      strict: true\n" if strict else ""
     return (
         "name: Validate Design Hub\n\n"
         "on:\n"
@@ -194,6 +224,7 @@ def _render_ci_workflow(framework_repo: str, ref: str) -> str:
         "    with:\n"
         f'      framework-repo: "{framework_repo}"\n'
         f'      framework-ref: "{ref}"\n'
+        f"{strict_line}"
     )
 
 
@@ -227,6 +258,7 @@ def init_hub(
     owner: str = "@handle",
     framework_repo: str = DEFAULT_FRAMEWORK_REPO,
     ref: str | None = None,
+    strict: bool = False,
     force: bool = False,
 ) -> Path:
     """Scaffold a fresh thin design hub at `target`. Raises ValueError on invalid inputs or collision."""
@@ -266,6 +298,7 @@ def init_hub(
         ".hub/graph.json",
         FRAMEWORK_META_REL.as_posix(),
         "Makefile",
+        ".github/CODEOWNERS",
         ".github/workflows/validate.yml",
         "requirements-hub.txt",
         ".gitattributes",
@@ -339,12 +372,19 @@ def init_hub(
     )
     (target / ".gitignore").write_text(".venv/\n__pycache__/\n", encoding="utf-8")
 
-    # 5. Thin Makefile, CI caller workflow, requirements-hub.txt, and .hub/framework.json
+    # 5. Thin Makefile, .github/CODEOWNERS, CI caller workflow, requirements-hub.txt, and .hub/framework.json
     (target / "Makefile").write_text(_render_makefile(), encoding="utf-8")
+
+    codeowners_path = target / ".github" / "CODEOWNERS"
+    codeowners_path.parent.mkdir(parents=True, exist_ok=True)
+    codeowners_path.write_text(_render_codeowners(owner), encoding="utf-8")
 
     workflow_path = target / ".github" / "workflows" / "validate.yml"
     workflow_path.parent.mkdir(parents=True, exist_ok=True)
-    workflow_path.write_text(_render_ci_workflow(framework_repo, framework_ref), encoding="utf-8")
+    workflow_path.write_text(
+        _render_ci_workflow(framework_repo, framework_ref, strict=strict),
+        encoding="utf-8",
+    )
 
     (target / "requirements-hub.txt").write_text(
         _render_requirements_hub(framework_repo, framework_ref),
@@ -376,7 +416,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Target directory for the new design hub (default: current directory).",
     )
     parser.add_argument("--project", help="Human-readable project name (default: derived from directory name).")
-    parser.add_argument("--owner", default="@handle", help="Initial owner handle for SYS-001 (default: @handle).")
+    parser.add_argument(
+        "--owner",
+        default="@handle",
+        help="Initial owner handle for SYS-001 and .github/CODEOWNERS (default: @handle).",
+    )
     parser.add_argument(
         "--framework-repo",
         default=DEFAULT_FRAMEWORK_REPO,
@@ -386,6 +430,11 @@ def main(argv: list[str] | None = None) -> int:
         "--ref",
         default=f"v{__version__}",
         help=f"Framework git tag or ref to pin in CI and requirements-hub.txt (default: v{__version__}).",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Render strict: true in .github/workflows/validate.yml to fail CI on validation warnings.",
     )
     parser.add_argument("--force", action="store_true", help="Allow initializing into a directory with an existing design/.")
     args = parser.parse_args(argv)
@@ -397,6 +446,7 @@ def main(argv: list[str] | None = None) -> int:
             owner=args.owner,
             framework_repo=args.framework_repo,
             ref=args.ref,
+            strict=args.strict,
             force=args.force,
         )
     except (ValueError, RuntimeError, OSError) as exc:

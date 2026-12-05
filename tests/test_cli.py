@@ -30,7 +30,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from design_hub import __version__
+from design_hub import __version__, github_setup
 from design_hub.assets import load_schema, managed_files, read_asset_bytes
 from design_hub.validate import parse_frontmatter
 
@@ -103,7 +103,7 @@ def main() -> int:
     check("CLI --version prints design-hub version", ver.returncode == 0 and f"design-hub {__version__}" in ver.stdout,
           ver.stdout + ver.stderr)
     hlp = run_cli("--help")
-    expected_cmds = ("init", "sync", "validate", "index", "new", "renumber", "check-diff")
+    expected_cmds = ("init", "sync", "github-setup", "validate", "index", "new", "renumber", "check-diff")
     check("CLI --help lists all subcommands", hlp.returncode == 0 and all(c in hlp.stdout for c in expected_cmds),
           hlp.stdout + hlp.stderr)
 
@@ -218,10 +218,63 @@ def main() -> int:
         caller_wf_text = (hub / ".github" / "workflows" / "validate.yml").read_text(encoding="utf-8")
         caller_wf = yaml.safe_load(caller_wf_text)
         check(
-            "thin hub CI caller workflow targets pinned reusable workflow",
+            "thin hub CI caller workflow targets pinned reusable workflow without strict by default",
             caller_wf["jobs"]["validate"]["uses"]
-            == "acme-org/design-hub-framework/.github/workflows/validate-hub.yml@v1.2.3",
+            == "acme-org/design-hub-framework/.github/workflows/validate-hub.yml@v1.2.3"
+            and "strict" not in caller_wf["jobs"]["validate"]["with"],
             caller_wf_text,
+        )
+
+        # Verify init --strict renders strict: true in generated workflow
+        strict_hub = Path(tmpdir) / "strict-hub"
+        strict_init = run_cli(
+            "init",
+            str(strict_hub),
+            "--project",
+            "Strict Project",
+            "--owner",
+            "@strict/team",
+            "--framework-repo",
+            "acme-org/design-hub-framework",
+            "--ref",
+            "v1.2.3",
+            "--strict",
+        )
+        strict_wf = yaml.safe_load((strict_hub / ".github" / "workflows" / "validate.yml").read_text(encoding="utf-8"))
+        check(
+            "design-hub init --strict renders strict: true in CI workflow",
+            strict_init.returncode == 0 and strict_wf["jobs"]["validate"]["with"].get("strict") is True,
+            strict_init.stdout + strict_init.stderr + str(strict_wf),
+        )
+
+        # Verify init creates .github/CODEOWNERS (with --owner) and .github/PULL_REQUEST_TEMPLATE.md
+        codeowners_text = (hub / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+        expected_codeowners_lines = (
+            "/design/00-foundations/ @acme/arch",
+            "/design/01-context/ @acme/arch",
+            "/.hub/project.yaml @acme/arch",
+            "/.github/ @acme/arch",
+            "/AGENTS.md @acme/arch",
+            "/CLAUDE.md @acme/arch",
+            "/skills/ @acme/arch",
+        )
+        check(
+            "design-hub init creates .github/CODEOWNERS with --owner on protected paths",
+            all(line in codeowners_text for line in expected_codeowners_lines) and "TODO:" not in codeowners_text,
+            codeowners_text,
+        )
+        default_owner_hub = Path(tmpdir) / "default-owner-hub"
+        def_init = run_cli("init", str(default_owner_hub), "--project", "Default Owner")
+        def_codeowners = (default_owner_hub / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+        check(
+            "design-hub init with default @handle adds placeholder reminder in .github/CODEOWNERS",
+            def_init.returncode == 0 and "/design/00-foundations/ @handle" in def_codeowners and "@handle" in def_codeowners and "TODO:" in def_codeowners,
+            def_codeowners,
+        )
+        pr_tpl_path = hub / ".github" / "PULL_REQUEST_TEMPLATE.md"
+        check(
+            "design-hub init bundles .github/PULL_REQUEST_TEMPLATE.md matching framework asset",
+            pr_tpl_path.is_file() and pr_tpl_path.read_bytes() == read_asset_bytes(".github/PULL_REQUEST_TEMPLATE.md"),
         )
 
         req_text = (hub / "requirements-hub.txt").read_text(encoding="utf-8")
@@ -252,6 +305,8 @@ def main() -> int:
                     "$(DESIGN_HUB) renumber",
                     "$(DESIGN_HUB) check-diff",
                     "$(DESIGN_HUB) sync",
+                    "$(DESIGN_HUB) github-setup",
+                    ".github/PULL_REQUEST_TEMPLATE.md",
                 )
             ),
             makefile_text,
@@ -265,19 +320,25 @@ def main() -> int:
         forced = run_cli("init", str(hub), "--project", "Acme Commerce", "--owner", "@acme/arch", "--force")
         check("init succeeds on existing design/ with --force", forced.returncode == 0, forced.stdout + forced.stderr)
 
-        # Refuses overwriting non-design target files (e.g. Makefile, AGENTS.md) when design/ does not exist
+        # Refuses overwriting non-design target files (including .github/CODEOWNERS and PR template)
         preexisting_dir = Path(tmpdir) / "preexisting-files"
-        preexisting_dir.mkdir()
+        (preexisting_dir / ".github").mkdir(parents=True)
         (preexisting_dir / "Makefile").write_text("# custom makefile\n", encoding="utf-8")
         (preexisting_dir / "AGENTS.md").write_text("# custom agents\n", encoding="utf-8")
+        (preexisting_dir / ".github" / "CODEOWNERS").write_text("* @custom-owner\n", encoding="utf-8")
+        (preexisting_dir / ".github" / "PULL_REQUEST_TEMPLATE.md").write_text("## Custom PR\n", encoding="utf-8")
         refused_files = run_cli("init", str(preexisting_dir), "--project", "Collision Test")
         check(
-            "init refuses to overwrite existing Makefile/AGENTS.md without --force",
+            "init refuses to overwrite existing Makefile/AGENTS.md/CODEOWNERS/PR template without --force",
             refused_files.returncode == 1
             and "Makefile" in refused_files.stderr
             and "AGENTS.md" in refused_files.stderr
+            and ".github/CODEOWNERS" in refused_files.stderr
+            and ".github/PULL_REQUEST_TEMPLATE.md" in refused_files.stderr
             and (preexisting_dir / "Makefile").read_text(encoding="utf-8") == "# custom makefile\n"
-            and (preexisting_dir / "AGENTS.md").read_text(encoding="utf-8") == "# custom agents\n",
+            and (preexisting_dir / "AGENTS.md").read_text(encoding="utf-8") == "# custom agents\n"
+            and (preexisting_dir / ".github" / "CODEOWNERS").read_text(encoding="utf-8") == "* @custom-owner\n"
+            and (preexisting_dir / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8") == "## Custom PR\n",
             refused_files.stdout + refused_files.stderr,
         )
 
@@ -310,7 +371,15 @@ def main() -> int:
         # Markdown lint the freshly initialized thin hub if markdownlint-cli2 is installed
         if shutil.which("markdownlint-cli2"):
             ml = subprocess.run(
-                ["markdownlint-cli2", "--config", ".markdownlint.json", "*.md", "design/**/*.md", "skills/**/*.md"],
+                [
+                    "markdownlint-cli2",
+                    "--config",
+                    ".markdownlint.json",
+                    "*.md",
+                    "design/**/*.md",
+                    "skills/**/*.md",
+                    ".github/PULL_REQUEST_TEMPLATE.md",
+                ],
                 cwd=hub,
                 capture_output=True,
                 text=True,
@@ -408,34 +477,46 @@ def main() -> int:
         git(hub, "add", "-A")
         git(hub, "commit", "-q", "-m", "remove PR schema")
 
-        # 8. `design-hub sync` restores managed files without touching design/ or generated hub state
-        protected = ["design", "INDEX.md", ".hub/graph.json", ".hub/counters.json"]
+        # 8. `design-hub sync` restores managed files without touching design/, CODEOWNERS, project.yaml, or hub state
+        custom_codeowners = "# Team customized CODEOWNERS\n/design/00-foundations/ @custom/team\n"
+        custom_project_yaml = 'project: "Acme Commerce"\nrepos:\n  app:\n    url: "https://github.com/acme/app"\n'
+        (hub / ".github" / "CODEOWNERS").write_text(custom_codeowners, encoding="utf-8")
+        (hub / ".hub" / "project.yaml").write_text(custom_project_yaml, encoding="utf-8")
+        protected = ["design", "INDEX.md", ".hub/graph.json", ".hub/counters.json", ".github/CODEOWNERS", ".hub/project.yaml"]
         before_sync = snapshot_paths(hub, protected)
         agents_path = hub / "AGENTS.md"
         agents_path.write_text("# Drifted AGENTS\n", encoding="utf-8")
+        pr_tpl = hub / ".github" / "PULL_REQUEST_TEMPLATE.md"
+        pr_tpl.write_text("## Drifted PR template\n", encoding="utf-8")
 
         sync_check_fail = run_cli("sync", "--root", str(hub), "--check")
-        check("design-hub sync --check exits 1 when AGENTS.md is modified",
-              sync_check_fail.returncode == 1 and "AGENTS.md" in sync_check_fail.stderr,
+        check("design-hub sync --check exits 1 when AGENTS.md and PR template are modified",
+              sync_check_fail.returncode == 1
+              and "AGENTS.md" in sync_check_fail.stderr
+              and ".github/PULL_REQUEST_TEMPLATE.md" in sync_check_fail.stderr,
               sync_check_fail.stdout + sync_check_fail.stderr)
 
         sync_dry = run_cli("sync", "--root", str(hub), "--dry-run")
         check("design-hub sync --dry-run reports update without writing",
               sync_dry.returncode == 0
               and "Would update AGENTS.md" in sync_dry.stdout
-              and agents_path.read_text(encoding="utf-8") == "# Drifted AGENTS\n",
+              and "Would update .github/PULL_REQUEST_TEMPLATE.md" in sync_dry.stdout
+              and agents_path.read_text(encoding="utf-8") == "# Drifted AGENTS\n"
+              and pr_tpl.read_text(encoding="utf-8") == "## Drifted PR template\n",
               sync_dry.stdout + sync_dry.stderr)
 
         sync_apply = run_cli("sync", "--root", str(hub))
         after_sync = snapshot_paths(hub, protected)
         check(
-            "design-hub sync restores managed file and never touches design/ or hub state",
+            "design-hub sync restores managed files (incl. PR template) and never touches design/, CODEOWNERS, or project.yaml",
             sync_apply.returncode == 0
             and agents_path.read_bytes() == read_asset_bytes("AGENTS.md")
+            and pr_tpl.read_bytes() == read_asset_bytes(".github/PULL_REQUEST_TEMPLATE.md")
             and run_cli("sync", "--root", str(hub), "--check").returncode == 0
             and after_sync == before_sync,
             sync_apply.stdout + sync_apply.stderr,
         )
+        (hub / ".hub" / "project.yaml").unlink()
 
         # 8b. `design-hub sync` edge cases: deleted managed files, missing/malformed framework.json, non-hub root
         claude_path = hub / "CLAUDE.md"
@@ -623,7 +704,265 @@ def main() -> int:
               bad_cli_schema.returncode == 1 and "Schema not found" in bad_cli_schema.stderr,
               bad_cli_schema.stdout + bad_cli_schema.stderr)
 
-        # 10. Verify setup.py bundles all required assets (pure AST, works without setuptools on Python 3.12)
+        # 10. Verify `design-hub github-setup` (auto-detection, --dry-run, --team, idempotent create/update, errors)
+        gh_repo_https = Path(tmpdir) / "gh-https"
+        gh_repo_https.mkdir()
+        git(gh_repo_https, "init", "-q", "-b", "main")
+        git(gh_repo_https, "remote", "add", "origin", "https://github.com/acme-org/billing-hub.git")
+
+        gh_repo_ssh = Path(tmpdir) / "gh-ssh"
+        gh_repo_ssh.mkdir()
+        git(gh_repo_ssh, "init", "-q", "-b", "main")
+        git(gh_repo_ssh, "remote", "add", "origin", "git@github.com:acme-org/orders.hub.git")
+
+        gh_repo_no_origin = Path(tmpdir) / "gh-no-origin"
+        gh_repo_no_origin.mkdir()
+        git(gh_repo_no_origin, "init", "-q", "-b", "main")
+
+        # Auto-detection from HTTPS and SSH remotes via CLI --dry-run --json
+        dry_https = run_cli("github-setup", "--root", str(gh_repo_https), "--dry-run", "--json")
+        dry_https_data = json.loads(dry_https.stdout) if dry_https.returncode == 0 else {}
+        pr_rule_solo = next(
+            (r for r in dry_https_data.get("ruleset", {}).get("rules", []) if r.get("type") == "pull_request"),
+            {},
+        )
+        checks_rule_solo = next(
+            (r for r in dry_https_data.get("ruleset", {}).get("rules", []) if r.get("type") == "required_status_checks"),
+            {},
+        )
+        check(
+            "github-setup --dry-run --json auto-detects HTTPS origin and renders solo ruleset",
+            dry_https.returncode == 0
+            and dry_https_data.get("repo") == "acme-org/billing-hub"
+            and dry_https_data.get("mode") == "solo"
+            and dry_https_data.get("dry_run") is True
+            and dry_https_data.get("ruleset", {}).get("name") == "Protect main"
+            and dry_https_data.get("ruleset", {}).get("target") == "branch"
+            and dry_https_data.get("ruleset", {}).get("enforcement") == "active"
+            and dry_https_data.get("ruleset", {}).get("conditions", {}).get("ref_name", {}).get("include")
+            == ["~DEFAULT_BRANCH"]
+            and pr_rule_solo.get("parameters", {}).get("required_approving_review_count") == 0
+            and pr_rule_solo.get("parameters", {}).get("require_code_owner_review") is False
+            and pr_rule_solo.get("parameters", {}).get("dismiss_stale_reviews_on_push") is True
+            and pr_rule_solo.get("parameters", {}).get("required_review_thread_resolution") is True
+            and checks_rule_solo.get("parameters", {}).get("strict_required_status_checks_policy") is True
+            and checks_rule_solo.get("parameters", {}).get("do_not_enforce_on_create") is False
+            and checks_rule_solo.get("parameters", {}).get("required_status_checks")
+            == [{"context": "validate / validate", "integration_id": 15368}]
+            and dry_https_data.get("label", {}).get("name") == "allow-approved-edit"
+            and dry_https_data.get("repo_settings", {}).get("delete_branch_on_merge") is True,
+            dry_https.stdout + dry_https.stderr,
+        )
+
+        dry_ssh_team = run_cli("github-setup", "--root", str(gh_repo_ssh), "--team", "--dry-run", "--json")
+        dry_ssh_data = json.loads(dry_ssh_team.stdout) if dry_ssh_team.returncode == 0 else {}
+        pr_rule_team = next(
+            (r for r in dry_ssh_data.get("ruleset", {}).get("rules", []) if r.get("type") == "pull_request"),
+            {},
+        )
+        check(
+            "github-setup --team --dry-run --json auto-detects SSH origin and enables team approvals/CODEOWNERS",
+            dry_ssh_team.returncode == 0
+            and dry_ssh_data.get("repo") == "acme-org/orders.hub"
+            and dry_ssh_data.get("mode") == "team"
+            and pr_rule_team.get("parameters", {}).get("required_approving_review_count") == 1
+            and pr_rule_team.get("parameters", {}).get("require_code_owner_review") is True,
+            dry_ssh_team.stdout + dry_ssh_team.stderr,
+        )
+
+        # Human-readable --dry-run works without gh on PATH and prints JSON + manual reminders
+        dry_human = run_cli("github-setup", "--repo", "acme-org/demo-hub", "--dry-run")
+        check(
+            "github-setup --dry-run prints ruleset JSON, label, repo settings, and manual reminders",
+            dry_human.returncode == 0
+            and "[DRY RUN]" in dry_human.stdout
+            and '"validate / validate"' in dry_human.stdout
+            and "allow-approved-edit" in dry_human.stdout
+            and "delete_branch_on_merge=true" in dry_human.stdout
+            and "Collaborator permissions" in dry_human.stdout
+            and "Framework tag immutability" in dry_human.stdout
+            and "Org-level" not in dry_human.stdout
+            and "Merge Queue" not in dry_human.stdout,
+            dry_human.stdout + dry_human.stderr,
+        )
+
+        # Remote parsing edge cases and invalid --repo / --allow-label errors (no raw tracebacks)
+        check(
+            "parse_github_remote handles https without .git, ssh://, and ssh:// with explicit port",
+            github_setup.parse_github_remote("https://github.com/acme/hub") == "acme/hub"
+            and github_setup.parse_github_remote("ssh://git@github.com/acme/hub.git") == "acme/hub"
+            and github_setup.parse_github_remote("ssh://git@github.com:22/acme/hub.git") == "acme/hub",
+        )
+        for non_gh_remote in ("https://gitlab.com/org/repo.git", "git@gitlab.com:org/repo.git"):
+            non_gh_err = ""
+            try:
+                github_setup.parse_github_remote(non_gh_remote)
+            except github_setup.GitHubSetupError as exc:
+                non_gh_err = str(exc)
+            check(
+                f"parse_github_remote rejects non-GitHub remote {non_gh_remote!r}",
+                "Could not parse a GitHub owner/repo" in non_gh_err,
+                non_gh_err,
+            )
+        missing_origin = run_cli("github-setup", "--root", str(gh_repo_no_origin), "--dry-run")
+        check(
+            "github-setup fails cleanly when origin remote is missing",
+            missing_origin.returncode == 1
+            and "ERROR:" in missing_origin.stderr
+            and "Traceback" not in missing_origin.stderr,
+            missing_origin.stdout + missing_origin.stderr,
+        )
+        for bad_gh_repo in ("not-a-repo", "owner/repo;evil", "a/b/c", "owner/..", "./repo", "owner/.", "./."):
+            bad_gh = run_cli("github-setup", "--repo", bad_gh_repo, "--dry-run")
+            check(
+                f"github-setup rejects invalid --repo {bad_gh_repo!r}",
+                bad_gh.returncode == 1
+                and "--repo" in bad_gh.stderr
+                and "Traceback" not in bad_gh.stderr,
+                bad_gh.stdout + bad_gh.stderr,
+            )
+        for bad_label in ("-f", "--evil", "   "):
+            bad_lbl_proc = run_cli("github-setup", "--repo", "acme/hub", f"--allow-label={bad_label}", "--dry-run")
+            check(
+                f"github-setup rejects invalid --allow-label {bad_label!r}",
+                bad_lbl_proc.returncode == 1
+                and "--allow-label" in bad_lbl_proc.stderr
+                and "Traceback" not in bad_lbl_proc.stderr,
+                bad_lbl_proc.stdout + bad_lbl_proc.stderr,
+            )
+
+        # Idempotent apply via mocked runner: POST when absent (ignoring tag & Org rulesets), PUT when repo ruleset exists
+        recorded_create: list[tuple[list[str], str | None]] = []
+
+        def fake_runner_create(cmd: list[str], input_text: str | None) -> subprocess.CompletedProcess[str]:
+            recorded_create.append((cmd, input_text))
+            if cmd == ["gh", "api", "repos/acme/hub/rulesets?includes_parents=false"]:
+                # Include a tag ruleset and an inherited Organization ruleset with the same name
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=json.dumps(
+                        [
+                            {"id": 99, "name": "Protect main", "target": "tag", "source_type": "Repository"},
+                            {"id": 77, "name": "Protect main", "target": "branch", "source_type": "Organization"},
+                        ]
+                    ),
+                    stderr="",
+                )
+            if cmd[:4] == ["gh", "api", "-X", "POST"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"id": 101}), stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+
+        created_summary = github_setup.apply_github_setup(
+            repo="acme/hub",
+            team=False,
+            dry_run=False,
+            runner=fake_runner_create,
+            which_gh=lambda _name: "/usr/local/bin/gh",
+        )
+        create_cmds = [c for c, _ in recorded_create]
+        post_payload = json.loads(recorded_create[1][1] or "{}")
+        check(
+            "github-setup ignores tag/Organization rulesets, queries includes_parents=false, and creates via POST with -- label guard",
+            created_summary["ruleset_action"] == "created"
+            and created_summary["ruleset_id"] == 101
+            and create_cmds
+            == [
+                ["gh", "api", "repos/acme/hub/rulesets?includes_parents=false"],
+                ["gh", "api", "-X", "POST", "repos/acme/hub/rulesets", "--input", "-"],
+                [
+                    "gh",
+                    "label",
+                    "create",
+                    "--repo",
+                    "acme/hub",
+                    "--color",
+                    "d93f0b",
+                    "--description",
+                    github_setup.ALLOW_LABEL_DESCRIPTION,
+                    "--force",
+                    "--",
+                    "allow-approved-edit",
+                ],
+                ["gh", "api", "-X", "PATCH", "repos/acme/hub", "-F", "delete_branch_on_merge=true"],
+            ]
+            and post_payload["name"] == "Protect main",
+            str(create_cmds),
+        )
+
+        recorded_update: list[tuple[list[str], str | None]] = []
+
+        def fake_runner_update(cmd: list[str], input_text: str | None) -> subprocess.CompletedProcess[str]:
+            recorded_update.append((cmd, input_text))
+            if cmd == ["gh", "api", "repos/acme/hub/rulesets?includes_parents=false"]:
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=json.dumps(
+                        [{"id": 42, "name": "Protect main", "target": "branch", "source_type": "Repository"}]
+                    ),
+                    stderr="",
+                )
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"id": 42}), stderr="")
+
+        updated_summary = github_setup.apply_github_setup(
+            repo="acme/hub",
+            team=True,
+            dry_run=False,
+            runner=fake_runner_update,
+            which_gh=lambda _name: "/usr/local/bin/gh",
+        )
+        update_cmds = [c for c, _ in recorded_update]
+        put_payload = json.loads(recorded_update[1][1] or "{}")
+        put_pr_rule = next(r for r in put_payload["rules"] if r["type"] == "pull_request")
+        check(
+            "github-setup updates existing branch ruleset idempotently via PUT /rulesets/<id>",
+            updated_summary["ruleset_action"] == "updated"
+            and updated_summary["ruleset_id"] == 42
+            and update_cmds[1] == ["gh", "api", "-X", "PUT", "repos/acme/hub/rulesets/42", "--input", "-"]
+            and put_pr_rule["parameters"]["required_approving_review_count"] == 1
+            and put_pr_rule["parameters"]["require_code_owner_review"] is True,
+            str(update_cmds),
+        )
+
+        # Clean error when gh is missing
+        missing_gh_err = ""
+        try:
+            github_setup.apply_github_setup(
+                repo="acme/hub",
+                dry_run=False,
+                runner=fake_runner_create,
+                which_gh=lambda _name: None,
+            )
+        except github_setup.GitHubSetupError as exc:
+            missing_gh_err = str(exc)
+        check(
+            "github-setup fails cleanly with actionable error when gh is missing",
+            "GitHub CLI ('gh')" in missing_gh_err and "--dry-run" in missing_gh_err,
+            missing_gh_err,
+        )
+
+        # Clean error when gh returns non-zero
+        def fake_runner_fail(cmd: list[str], _input_text: str | None) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 403: Must have admin rights")
+
+        gh_fail_err = ""
+        try:
+            github_setup.apply_github_setup(
+                repo="acme/hub",
+                dry_run=False,
+                runner=fake_runner_fail,
+                which_gh=lambda _name: "/usr/local/bin/gh",
+            )
+        except github_setup.GitHubSetupError as exc:
+            gh_fail_err = str(exc)
+        check(
+            "github-setup fails cleanly when gh command exits non-zero",
+            "HTTP 403" in gh_fail_err and "repos/acme/hub/rulesets" in gh_fail_err,
+            gh_fail_err,
+        )
+
+        # 11. Verify setup.py bundles all required assets (pure AST, works without setuptools on Python 3.12)
         setup_tree = ast.parse((ROOT / "setup.py").read_text(encoding="utf-8"))
         setup_consts: dict[str, tuple[str, ...]] = {}
         for node in setup_tree.body:
@@ -643,6 +982,7 @@ def main() -> int:
             ".hub/schema.json",
             ".hub/project.schema.json",
             ".hub/templates/project.yaml",
+            ".github/PULL_REQUEST_TEMPLATE.md",
             "AGENTS.md",
             "CLAUDE.md",
             "CONTRIBUTING.md",
@@ -652,7 +992,7 @@ def main() -> int:
             *(f"skills/{p.name}" for p in (ROOT / "skills").glob("*.md")),
         }
         check(
-            "setup.py bundles schema, project schema, all templates, managed docs, and skills",
+            "setup.py bundles schema, project schema, PR template, all templates, managed docs, and skills",
             expected_bundled.issubset(bundled_list),
             f"missing: {sorted(expected_bundled - bundled_list)}",
         )
@@ -679,7 +1019,8 @@ def main() -> int:
                 not stale_file.exists()
                 and (build_lib / "design_hub" / "assets" / ".hub" / "schema.json").is_file()
                 and (build_lib / "design_hub" / "assets" / ".hub" / "project.schema.json").is_file()
-                and (build_lib / "design_hub" / "assets" / ".hub" / "templates" / "project.yaml").is_file(),
+                and (build_lib / "design_hub" / "assets" / ".hub" / "templates" / "project.yaml").is_file()
+                and (build_lib / "design_hub" / "assets" / ".github" / "PULL_REQUEST_TEMPLATE.md").is_file(),
             )
 
             editable_lib = Path(tmpdir) / "fake-editable-lib"

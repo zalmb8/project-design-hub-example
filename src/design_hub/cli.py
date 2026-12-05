@@ -10,6 +10,7 @@ from design_hub import (
     __version__,
     build_index,
     check_diff,
+    github_setup,
     init_hub,
     new_entity,
     renumber,
@@ -20,6 +21,7 @@ from design_hub import (
 SUBCOMMANDS: dict[str, tuple[str, Callable[[list[str]], int]]] = {
     "init": ("Scaffold a new, thin, independent design hub repository", init_hub.main),
     "sync": ("Sync framework-managed docs with the installed design-hub package", sync.main),
+    "github-setup": ("Configure GitHub ruleset, override label, and repo settings via gh CLI", github_setup.main),
     "validate": ("Validate design/ entities against the hub schema and graph rules", validate.main),
     "index": ("Regenerate or check INDEX.md and .hub/graph.json", build_index.main),
     "new": ("Scaffold a new design entity with the next unused ID", new_entity.main),
@@ -31,7 +33,7 @@ SUBCOMMANDS: dict[str, tuple[str, Callable[[list[str]], int]]] = {
 def _build_parser() -> argparse.ArgumentParser:
     epilog_lines = ["subcommands:"]
     for name, (desc, _) in SUBCOMMANDS.items():
-        epilog_lines.append(f"  {name:<12} {desc}")
+        epilog_lines.append(f"  {name:<14} {desc}")
     epilog_lines.append("")
     epilog_lines.append("Run 'design-hub <subcommand> --help' for subcommand options.")
 
@@ -51,7 +53,7 @@ def _build_parser() -> argparse.ArgumentParser:
         nargs="?",
         choices=list(SUBCOMMANDS),
         metavar="COMMAND",
-        help="Subcommand to run (init, sync, validate, index, new, renumber, check-diff).",
+        help="Subcommand to run (init, sync, github-setup, validate, index, new, renumber, check-diff).",
     )
     return parser
 
