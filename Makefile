@@ -82,7 +82,7 @@ check: ## Run everything CI runs: schema, validate, index freshness, lint, tests
 	$(PYTHON) scripts/gen_schema.py --check
 	$(PYTHON) scripts/validate.py
 	$(PYTHON) scripts/build_index.py --check
-	$(PYTHON) scripts/validate.py --root examples/billing-mvp --schema .hub/schema.json
+	$(PYTHON) scripts/validate.py --strict --root examples/billing-mvp --schema .hub/schema.json
 	$(PYTHON) scripts/build_index.py --check --root examples/billing-mvp --schema .hub/schema.json
 	$(MAKE) lint
 	$(MAKE) test

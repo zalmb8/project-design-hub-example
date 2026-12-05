@@ -485,6 +485,16 @@ def main():
             cli + ["--schema", str(ext_schema), "--strict"], check=False, capture_output=True, text=True)
         bad_schema = subprocess.run(
             cli + ["--schema", str(tmp / "missing.json")], check=False, capture_output=True, text=True)
+        dir_schema = subprocess.run(
+            cli + ["--schema", str(tmp / ".hub")], check=False, capture_output=True, text=True)
+        malformed_path = tmp / "malformed-schema.json"
+        malformed_path.write_text("{not valid json", encoding="utf-8")
+        malformed_schema = subprocess.run(
+            cli + ["--schema", str(malformed_path)], check=False, capture_output=True, text=True)
+        custom_disabled = Path(d) / "custom-disabled.json"
+        custom_disabled.write_text(json.dumps(with_rule("no_self_links", False)), encoding="utf-8")
+        disabled_diag = subprocess.run(
+            cli + ["--schema", str(custom_disabled)], check=False, capture_output=True, text=True)
         for name, ok, proc in [
             ("CLI: missing default schema exits 1",
              no_schema.returncode == 1 and "Schema not found" in no_schema.stderr, no_schema),
@@ -494,6 +504,15 @@ def main():
             ("CLI: --schema works with --strict", with_schema_strict.returncode == 0, with_schema_strict),
             ("CLI: missing --schema path exits 1",
              bad_schema.returncode == 1 and "Schema not found" in bad_schema.stderr, bad_schema),
+            ("CLI: directory --schema exits 1 cleanly",
+             dir_schema.returncode == 1 and "ERROR: Schema not found" in dir_schema.stderr
+             and "Traceback" not in dir_schema.stderr, dir_schema),
+            ("CLI: malformed --schema JSON exits 1 cleanly",
+             malformed_schema.returncode == 1 and "ERROR: Could not load schema" in malformed_schema.stderr
+             and "Traceback" not in malformed_schema.stderr, malformed_schema),
+            ("CLI: custom --schema path appears in rule diagnostics",
+             disabled_diag.returncode == 0 and f"{custom_disabled}: graph rule 'no_self_links' is disabled."
+             in disabled_diag.stderr, disabled_diag),
         ]:
             total += 1
             passed += check(name, ok, (proc.stdout + proc.stderr).strip())

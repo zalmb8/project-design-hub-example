@@ -10,6 +10,7 @@ Needs requirements-dev.txt. Run: python3 tests/test_new_entity.py
 Exits 1 if any case does not give the expected result.
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from new_entity import TEMPLATES, next_id, render_template
+from new_entity import TEMPLATES, load_counters, next_id, render_template
 from validate import parse_frontmatter, validate
 
 SCRIPT = ROOT / "scripts" / "new_entity.py"
@@ -186,14 +187,26 @@ with tempfile.TemporaryDirectory() as d:
     (tmp / ".hub/counters.json").unlink()
     check("next_id works cleanly when .hub/counters.json does not exist yet",
           next_id(tmp / "design", "CMP") == "CMP-004", next_id(tmp / "design", "CMP"))
-    repo_counters = json.loads((ROOT / ".hub/counters.json").read_text(encoding="utf-8"))
-    check("root .hub/counters.json is a clean empty object",
-          repo_counters == {},
-          str(repo_counters))
-    example_counters = json.loads((ROOT / "examples/billing-mvp/.hub/counters.json").read_text(encoding="utf-8"))
+    def missing_counters(hub_root, counters):
+        id_re = re.compile(r"^([A-Z]{3})-(\d+)\b")
+        return [
+            p.name for p in sorted((hub_root / "design").rglob("*.md"))
+            if (m := id_re.match(p.name)) and m.group(1) != "SYS"
+            and counters.get(m.group(1), 0) < int(m.group(2))
+        ]
+
+    repo_counters = load_counters(ROOT)
+    root_missing = missing_counters(ROOT, repo_counters)
+    check("root .hub/counters.json is valid and covers every non-singleton entity in design/",
+          (ROOT / ".hub/counters.json").is_file() and "SYS" not in repo_counters and not root_missing,
+          f"counters={repo_counters}, missing={root_missing}")
+    example_root = ROOT / "examples/billing-mvp"
+    example_counters = load_counters(example_root)
+    example_missing = missing_counters(example_root, example_counters)
     check("examples/billing-mvp/.hub/counters.json covers every non-singleton entity",
-          example_counters.get("CMP", 0) >= 1 and example_counters.get("REV", 0) >= 3 and "SYS" not in example_counters,
-          str(example_counters))
+          example_counters.get("CMP", 0) >= 1 and example_counters.get("REV", 0) >= 3
+          and "SYS" not in example_counters and not example_missing,
+          f"counters={example_counters}, missing={example_missing}")
 
     # --- --altitude and altitude derived from --target ---
     fresh_hub(tmp)

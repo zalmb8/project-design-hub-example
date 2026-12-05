@@ -239,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
         schema = load_schema(root, schema_path)
         nodes = build_graph(root, schema)
         index_text = render_index_md(nodes, schema)
-    except (ValueError, KeyError, OSError) as exc:
+    except (ValueError, TypeError, KeyError, OSError) as exc:
         print(f"ERROR: {exc}. Run 'make validate' first.", file=sys.stderr)
         return 1
 

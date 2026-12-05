@@ -154,7 +154,10 @@ def iter_link_targets(links: dict[str, Any] | None) -> list[tuple[str, str]]:
 
 def load_schema(root: Path, schema_path: Path | None = None) -> dict[str, Any]:
     path = schema_path if schema_path is not None else root / ".hub" / "schema.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("Schema must be a JSON object.")
+    return data
 
 
 def enabled_rules(schema: dict[str, Any]) -> dict[str, Any]:
@@ -206,9 +209,18 @@ def spec_problem(path: Path, spec: str, extensions: list[str], top_level_keys: d
     return None
 
 
-def validate(root: Path, schema_path: Path | None = None) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
+def validate(
+    root: Path,
+    schema_path: Path | None = None,
+    schema: dict[str, Any] | None = None,
+) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
     """Return (errors, warnings, valid entities by ID) for the hub at root."""
-    schema = load_schema(root, schema_path)
+    resolved_schema = schema_path if schema_path is not None else root / ".hub" / "schema.json"
+    schema = schema if schema is not None else load_schema(root, resolved_schema)
+    try:
+        schema_label = str(resolved_schema.relative_to(root))
+    except ValueError:
+        schema_label = str(resolved_schema)
     xhub = schema.get("x-hub", {})
     rules = enabled_rules(schema)
     types = xhub.get("types", {})
@@ -218,10 +230,10 @@ def validate(root: Path, schema_path: Path | None = None) -> tuple[list[str], li
     errors: list[str] = []
     warnings: list[str] = []
     for name in sorted(set(rules) - IMPLEMENTED_RULES):
-        errors.append(f".hub/schema.json: graph rule '{name}' is not implemented by scripts/validate.py.")
+        errors.append(f"{schema_label}: graph rule '{name}' is not implemented by scripts/validate.py.")
     for name, value in sorted(xhub.get("graph_rules", {}).items()):
         if not value:
-            warnings.append(f".hub/schema.json: graph rule '{name}' is disabled.")
+            warnings.append(f"{schema_label}: graph rule '{name}' is disabled.")
 
     def report(rule: Any, message: str) -> None:
         """Record message as a warning or an error, per the rule's severity (default error)."""
@@ -503,11 +515,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     schema_path = args.schema if args.schema is not None else args.root / ".hub" / "schema.json"
-    if not schema_path.exists():
+    if not schema_path.is_file():
         print(f"ERROR: Schema not found at {schema_path}", file=sys.stderr)
         return 1
 
-    errors, warnings, entities = validate(args.root, schema_path=schema_path)
+    try:
+        schema = load_schema(args.root, schema_path)
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"ERROR: Could not load schema at {schema_path}: {exc}", file=sys.stderr)
+        return 1
+
+    errors, warnings, entities = validate(args.root, schema_path=schema_path, schema=schema)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     if errors:
@@ -519,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Validation failed in --strict mode: {len(warnings)} warning(s) treated as errors.", file=sys.stderr)
         return 1
 
-    rule_count = len(enabled_rules(load_schema(args.root, schema_path)))
+    rule_count = len(enabled_rules(schema))
     print(f"OK: Validated {len(entities)} entity file(s) "
           f"(schema + {rule_count} cross-file rules, {len(warnings)} warning(s)).")
     return 0
