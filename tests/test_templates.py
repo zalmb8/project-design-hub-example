@@ -11,15 +11,18 @@ Needs the jsonschema and pyyaml packages. Run: python3 tests/test_templates.py
 Also fails if any entity type in the schema has no template.
 Exits 1 if any template fails or a type is missing.
 """
-import json, re, sys, tempfile
+import json
+import re
+import sys
+import tempfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from new_entity import render_template  # noqa: E402
-from validate import parse_frontmatter  # noqa: E402
+from new_entity import render_template
+from validate import parse_frontmatter
 
 schema = json.loads((ROOT / ".hub" / "schema.json").read_text())
 validator = Draft202012Validator(schema)
@@ -43,7 +46,7 @@ def check(path, tmpdir):
             problems.append(f"line {n}: trailing whitespace")
     if not template.endswith("\n"):
         problems.append("no newline at end of file")
-    m = re.search(r"^type:\s*([a-z]{3})\b", template, re.M)
+    m = re.search(r"^type:\s*([a-z]{3})\b", template, re.MULTILINE)
     if not m:
         return problems + ["no `type:` line"]
     entity_id = m.group(1).upper() + "-001"
@@ -73,7 +76,7 @@ failed = 0
 covered = set()
 with tempfile.TemporaryDirectory() as tmpdir:
     for path in templates:
-        m = re.search(r"^type:\s*([a-z]{3})\b", path.read_text(), re.M)
+        m = re.search(r"^type:\s*([a-z]{3})\b", path.read_text(), re.MULTILINE)
         if m:
             covered.add(m.group(1))
         problems = check(path, tmpdir)

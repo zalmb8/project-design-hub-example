@@ -17,8 +17,9 @@ import json
 import re
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 try:
     import yaml
@@ -111,7 +112,7 @@ def parse_frontmatter(path: Path) -> tuple[dict[str, Any] | None, str | None]:
         return None, "Missing closing '---' YAML frontmatter delimiter."
     raw_yaml = "\n".join(lines[1:end]) + "\n"
     try:
-        data = yaml.load(raw_yaml, Loader=UniqueKeyLoader)  # noqa: S506 - SafeLoader subclass
+        data = yaml.load(raw_yaml, Loader=UniqueKeyLoader)
     except yaml.YAMLError as exc:
         return None, f"YAML parse error: {exc}"
     if not isinstance(data, dict):
@@ -192,7 +193,7 @@ def spec_problem(path: Path, spec: str, extensions: list[str], top_level_keys: d
         if kind == "JSON":
             doc = json.loads(text, object_pairs_hook=_reject_duplicate_json_keys)
         else:
-            doc = yaml.load(text, Loader=UniqueKeyLoader)  # noqa: S506 - SafeLoader subclass
+            doc = yaml.load(text, Loader=UniqueKeyLoader)
     except (ValueError, yaml.YAMLError) as exc:
         reason = exc.problem if isinstance(exc, yaml.MarkedYAMLError) and exc.problem else str(exc).splitlines()[0]
         return f"spec file '{spec}' is not valid {kind}: {reason}"
@@ -435,11 +436,15 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
                                   f"{rev['status']} with verdict '{rev['verdict']}'.")
 
         rule = rules.get("approved_requires_review")
-        if rule and prefix in rule["types"] and status in rule["source_statuses"]:
-            if not any(entities[r]["type"] == "rev" and status_of(r) in rule["review_statuses"]
-                       and entities[r].get("verdict") in rule["verdicts"] for r in inbound(src_id, "affects")):
-                report(rule, f"{rel}: Is '{status}' but no REV with status {'/'.join(rule['review_statuses'])} and "
-                             f"verdict {'/'.join(rule['verdicts'])} affects '{src_id}'.")
+        if (
+            rule
+            and prefix in rule["types"]
+            and status in rule["source_statuses"]
+            and not any(entities[r]["type"] == "rev" and status_of(r) in rule["review_statuses"]
+                        and entities[r].get("verdict") in rule["verdicts"] for r in inbound(src_id, "affects"))
+        ):
+            report(rule, f"{rel}: Is '{status}' but no REV with status {'/'.join(rule['review_statuses'])} and "
+                         f"verdict {'/'.join(rule['verdicts'])} affects '{src_id}'.")
 
         rule = rules.get("review_altitude_matches_target")
         if rule and data["type"] == "rev":

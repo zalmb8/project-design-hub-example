@@ -5,7 +5,8 @@ This file is the source of truth. Edit the tables below, then run:
     python3 scripts/gen_schema.py           # rewrite .hub/schema.json
     python3 scripts/gen_schema.py --check   # exit 1 if .hub/schema.json is stale (for CI)
 """
-import json, sys
+import json
+import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / ".hub" / "schema.json"

@@ -25,11 +25,11 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from new_entity import load_counters, record_counter  # noqa: E402
+from new_entity import load_counters, record_counter
+
 ID_PATTERN = re.compile(r"^[A-Z]{3}-[0-9]{3,}$")
 DEFAULT_SPEC_EXTENSIONS = [".openapi.yaml", ".openapi.yml", ".openapi.json",
                            ".asyncapi.yaml", ".asyncapi.yml", ".asyncapi.json"]
@@ -83,7 +83,7 @@ def plan(root: Path, old_id: str, new_id: str) -> tuple[list[tuple[Path, Path]],
         raise ValueError(f"{old_id} names more than one file ({listed}); renumber on the branch that "
                          "created one of them, before merging, so references stay unambiguous.")
     taken = files_for_id(design_dir, new_id)
-    id_line = re.compile(rf"^id:[ \t]*[\"']?{re.escape(new_id)}[\"']?[ \t]*(#.*)?$", re.M)
+    id_line = re.compile(rf"^id:[ \t]*[\"']?{re.escape(new_id)}[\"']?[ \t]*(#.*)?$", re.MULTILINE)
     taken += [p for p in design_dir.rglob("*.md") if p not in taken and id_line.search(p.read_text(encoding="utf-8"))]
     if taken:
         raise ValueError(f"{new_id} already exists: {', '.join(str(p.relative_to(root)) for p in taken)}.")
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     try:
         renames, updates = plan(root, args.old.strip(), args.new.strip())
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

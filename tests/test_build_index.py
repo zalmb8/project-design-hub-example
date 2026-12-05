@@ -8,16 +8,30 @@ the validator would reject (duplicate ids, unknown types) to prove the indexer f
 Needs requirements-dev.txt. Run: python3 tests/test_build_index.py
 Exits 1 if any case does not give the expected result.
 """
-import contextlib, html, io, json, re, shutil, subprocess, sys, tempfile
+import contextlib
+import html
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-import build_index  # noqa: E402
-from build_index import (REVERSE_LINK_NAMES, build_graph, layer_order, main,  # noqa: E402
-                         render_index_md, sort_ids)
+import build_index
+from build_index import (
+    REVERSE_LINK_NAMES,
+    build_graph,
+    layer_order,
+    main,
+    render_index_md,
+    sort_ids,
+)
 
 SCHEMA = json.loads((ROOT / ".hub" / "schema.json").read_text())
 TYPES = SCHEMA["x-hub"]["types"]
@@ -56,7 +70,7 @@ def build(tmp, entities, extra_files=()):
 
 
 def run(tmp, *args):
-    return subprocess.run(SCRIPT + ["--root", str(tmp), *args], capture_output=True, text=True)
+    return subprocess.run(SCRIPT + ["--root", str(tmp), *args], check=False, capture_output=True, text=True)
 
 
 def raises(fn, *args, match=""):
@@ -166,7 +180,7 @@ def cases(tmp):
          g["CMP-002"]["reverse_links"]["implemented_by"] == ["EPC-001", "EPC-002", "EPC-010", "EPC-1000"],
          str(g["CMP-002"]["reverse_links"]))
     idx = render_index_md(g, SCHEMA)
-    order = [m for m in re.findall(r"^\| \[(CMP-\d+)\]", idx, re.M)]
+    order = [m for m in re.findall(r"^\| \[(CMP-\d+)\]", idx, re.MULTILINE)]
     case("INDEX.md rows sorted naturally", order == want, str(order))
 
     # Outbound Links column, including a leaf STR.

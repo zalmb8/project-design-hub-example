@@ -84,7 +84,7 @@ def load_counters(root: Path) -> dict[str, int]:
     except ValueError as exc:
         raise ValueError(f"{COUNTERS_REL} is not valid JSON: {exc}") from exc
     if not isinstance(raw, dict):
-        raise ValueError(f"{COUNTERS_REL} must be a JSON object mapping prefix to integer.")
+        raise TypeError(f"{COUNTERS_REL} must be a JSON object mapping prefix to integer.")
     counters: dict[str, int] = {}
     for k, v in raw.items():
         if not isinstance(k, str) or type(v) is not int or v < 0:
@@ -130,10 +130,10 @@ def replace_link(frontmatter: str, key: str, value: str) -> str:
     Fails if the template has neither form of the link.
     """
     ids = ", ".join(parse_ids(value))
-    new, count = re.subn(rf"^([ \t]*{key}:[ \t]*)\[[^\]\r\n]*\]", rf"\g<1>[{ids}]", frontmatter, flags=re.M)
+    new, count = re.subn(rf"^([ \t]*{key}:[ \t]*)\[[^\]\r\n]*\]", rf"\g<1>[{ids}]", frontmatter, flags=re.MULTILINE)
     if count == 0:
         new, count = re.subn(rf"^([ \t]*)#[ \t]*{key}:[ \t]*\[[^\]\r\n]*\]", rf"\g<1>{key}: [{ids}]",
-                             frontmatter, count=1, flags=re.M)
+                             frontmatter, count=1, flags=re.MULTILINE)
     if count == 0:
         raise ValueError(f"this template has no '{key}:' link to set")
     return new
@@ -141,7 +141,7 @@ def replace_link(frontmatter: str, key: str, value: str) -> str:
 
 def set_altitude(frontmatter: str, altitude: str) -> str:
     """Replace the value (and any trailing hint comment) of the top-level altitude line."""
-    new, count = re.subn(r"^altitude:[^\r\n]*", f"altitude: {altitude}", frontmatter, count=1, flags=re.M)
+    new, count = re.subn(r"^altitude:[^\r\n]*", f"altitude: {altitude}", frontmatter, count=1, flags=re.MULTILINE)
     if count == 0:
         raise ValueError("this template has no 'altitude:' line to set")
     return new
@@ -178,7 +178,7 @@ def render_template(
     )
     if owner:
         quoted = escape_yaml_double_quoted(owner)
-        frontmatter = re.sub(r'^owner:\s*"@handle"', lambda _: f'owner: "{quoted}"', frontmatter, flags=re.M)
+        frontmatter = re.sub(r'^owner:\s*"@handle"', lambda _: f'owner: "{quoted}"', frontmatter, flags=re.MULTILINE)
     if altitude:
         frontmatter = set_altitude(frontmatter, altitude)
     if parent:

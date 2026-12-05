@@ -9,13 +9,18 @@ failing somewhere else.
 Needs the jsonschema package. Run: python3 tests/test_schema.py [path/to/schema.json]
 Exits 1 if any case does not give the expected result.
 """
-import json, shutil, subprocess, sys, tempfile
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
+
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parent.parent
 path = sys.argv[1] if len(sys.argv) > 1 else ROOT / ".hub" / "schema.json"
-s = json.load(open(path)); Draft202012Validator.check_schema(s); v = Draft202012Validator(s)
+s = json.loads(Path(path).read_text(encoding="utf-8")); Draft202012Validator.check_schema(s); v = Draft202012Validator(s)
 
 ALT = {"NFR": "foundation", "SYS": "context", "ACT": "context", "EXT": "context", "FLW": "context",
        "CMP": "logical", "CTR": "logical", "DOM": "logical", "EPC": "execution", "STR": "execution",
@@ -202,13 +207,13 @@ with tempfile.TemporaryDirectory() as d:
     tmp = Path(d)
     (tmp / "scripts").mkdir(); (tmp / ".hub").mkdir()
     shutil.copy(ROOT / "scripts" / "gen_schema.py", tmp / "scripts" / "gen_schema.py")
-    run = lambda *a: subprocess.run([sys.executable, str(tmp / "scripts" / "gen_schema.py"), *a], capture_output=True, text=True)
+    run = lambda *a: subprocess.run([sys.executable, str(tmp / "scripts" / "gen_schema.py"), *a], check=False, capture_output=True, text=True)
     missing = run("--check")
     gen = run()
     fresh = run("--check")
     (tmp / ".hub" / "schema.json").write_text((tmp / ".hub" / "schema.json").read_text().replace('"version": 11', '"version": 1'))
     stale = run("--check")
-    repo = subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_schema.py"), "--check"], capture_output=True, text=True)
+    repo = subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_schema.py"), "--check"], check=False, capture_output=True, text=True)
     for name, ok in {
         "gen_schema.py --check fails when schema.json is missing": missing.returncode == 1,
         "gen_schema.py writes schema.json": gen.returncode == 0,

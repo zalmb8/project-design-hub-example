@@ -9,14 +9,17 @@ pass scripts/validate.py. Also covers scripts/renumber.py end to end.
 Needs requirements-dev.txt. Run: python3 tests/test_new_entity.py
 Exits 1 if any case does not give the expected result.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-import new_entity  # noqa: E402
-from new_entity import TEMPLATES, next_id, render_template  # noqa: E402
-from validate import parse_frontmatter, validate  # noqa: E402
+from new_entity import TEMPLATES, next_id, render_template
+from validate import parse_frontmatter, validate
 
 SCRIPT = ROOT / "scripts" / "new_entity.py"
 RENUMBER = ROOT / "scripts" / "renumber.py"
@@ -36,7 +39,7 @@ def new(tmp, type_, title, *extra, index=False):
     cmd = [sys.executable, str(SCRIPT), "--root", str(tmp), "--type", type_, "--title", title, *extra]
     if not index:
         cmd.append("--no-index")
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, check=False, capture_output=True, text=True)
 
 
 def created(proc, tmp):
@@ -156,7 +159,7 @@ def design_snapshot(tmp):
 
 def renumber(tmp, old, new_, *extra):
     return subprocess.run([sys.executable, str(RENUMBER), "--root", str(tmp), "--old", old, "--new", new_, *extra],
-                          capture_output=True, text=True)
+                          check=False, capture_output=True, text=True)
 
 
 with tempfile.TemporaryDirectory() as d:
@@ -242,7 +245,7 @@ with tempfile.TemporaryDirectory() as d:
         ("--parent of a type the schema forbids", ["--type", "cmp", "--title", "Gateway", "--parent", "EPC-001"]),
     ]:
         proc = subprocess.run([sys.executable, str(SCRIPT), "--root", str(tmp), *args],
-                              capture_output=True, text=True)
+                              check=False, capture_output=True, text=True)
         check(f"{label} fails before writing any file or index",
               proc.returncode == 1 and proc.stderr.startswith("ERROR") and design_snapshot(tmp) == before,
               proc.stdout + proc.stderr)

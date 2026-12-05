@@ -9,14 +9,19 @@ a duplicate or extra error (or warning) fails the case.
 Needs requirements-dev.txt. Run: python3 tests/test_validate.py
 Exits 1 if any case does not give the expected result.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from validate import validate, IMPLEMENTED_RULES  # noqa: E402
+from validate import IMPLEMENTED_RULES, validate
 
 SCHEMA = json.loads((ROOT / ".hub" / "schema.json").read_text())
 TYPES = SCHEMA["x-hub"]["types"]
@@ -446,13 +451,13 @@ def main():
         # validate.py CLI exit codes, normal and --strict.
         cli = [sys.executable, str(ROOT / "scripts" / "validate.py"), "--root", str(tmp)]
         build(tmp, BASE + [ACT_DRAFT])
-        clean, clean_strict = subprocess.run(cli, capture_output=True, text=True), \
-            subprocess.run(cli + ["--strict"], capture_output=True, text=True)
+        clean, clean_strict = subprocess.run(cli, check=False, capture_output=True, text=True), \
+            subprocess.run(cli + ["--strict"], check=False, capture_output=True, text=True)
         build(tmp, BASE + [ent("CMP-001", "approved", {"parent": ["SYS-001"]})])
-        warned, warned_strict = subprocess.run(cli, capture_output=True, text=True), \
-            subprocess.run(cli + ["--strict"], capture_output=True, text=True)
+        warned, warned_strict = subprocess.run(cli, check=False, capture_output=True, text=True), \
+            subprocess.run(cli + ["--strict"], check=False, capture_output=True, text=True)
         build(tmp, BASE + [ent("ACT-001", "draft", {})])
-        broken = subprocess.run(cli, capture_output=True, text=True)
+        broken = subprocess.run(cli, check=False, capture_output=True, text=True)
         for name, ok, proc in [
             ("CLI: clean hub exits 0", clean.returncode == 0, clean),
             ("CLI: counts enabled rules", f"schema + {len(RULES)} cross-file rules, 0 warning(s)" in clean.stdout, clean),
@@ -472,14 +477,14 @@ def main():
                     ent("STR-001", "ready", {"parent": ["EPC-001"], "implements": ["CMP-001"]}),
                     ent("REV-001", "open", {"affects": ["EPC-001"]}, verdict="approved")])
         script = [sys.executable, str(ROOT / "scripts" / "build_index.py"), "--root", str(tmp)]
-        gen = subprocess.run(script, capture_output=True, text=True)
-        fresh = subprocess.run(script + ["--check"], capture_output=True, text=True)
+        gen = subprocess.run(script, check=False, capture_output=True, text=True)
+        fresh = subprocess.run(script + ["--check"], check=False, capture_output=True, text=True)
         graph = json.loads((tmp / ".hub" / "graph.json").read_text()) if gen.returncode == 0 else {}
         epic = graph.get("entities", {}).get("EPC-001", {})
         index = (tmp / "INDEX.md").read_text() if gen.returncode == 0 else ""
         build(tmp, [SYS, cmp, ent("EPC-001", "ready", {"implements": ["CMP-001"]})])
         (tmp / ".hub" / "graph.json").write_text(json.dumps(graph))
-        stale = subprocess.run(script + ["--check"], capture_output=True, text=True)
+        stale = subprocess.run(script + ["--check"], check=False, capture_output=True, text=True)
         checks = {
             "generates": gen.returncode == 0,
             "reverse links": epic.get("reverse_links") == {"affected_by": ["REV-001"], "children": ["STR-001"]},

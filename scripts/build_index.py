@@ -18,7 +18,13 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # find validate.py however this script is launched
-from validate import ROOT, entity_files, iter_link_targets, load_schema, parse_frontmatter
+from validate import (
+    ROOT,
+    entity_files,
+    iter_link_targets,
+    load_schema,
+    parse_frontmatter,
+)
 
 REVERSE_LINK_NAMES = {
     "parent": "children",
