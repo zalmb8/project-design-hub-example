@@ -6,6 +6,7 @@ altitude: execution
 status: draft
 owner: "@handle"
 updated: {{DATE}}
+# repos: [service-repo]
 links:
   implements: [CMP-001] # CMP, CTR, or DOM
   # governed_by: [NFR-001, ADR-001]

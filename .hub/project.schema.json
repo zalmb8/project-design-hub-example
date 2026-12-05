@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:design-hub:project-config",
+  "title": "Design hub project configuration",
+  "description": "Validates .hub/project.yaml, an optional hub-level registry connecting an independent design hub to one or more external implementation repositories.",
+  "type": "object",
+  "required": [
+    "repos"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "project": {
+      "description": "Human-readable name of the project or product this hub designs.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "repos": {
+      "description": "Mapping of short repo aliases to external implementation repository metadata.",
+      "type": "object",
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9-]*$": {
+          "type": "object",
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "description": "Git remote URL (HTTPS or SSH) of the implementation repository.",
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^\\S+$"
+            },
+            "default_branch": {
+              "description": "Default branch name of the repository (e.g. main).",
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^\\S+$"
+            },
+            "description": {
+              "description": "Short summary of what this repository implements.",
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -6,6 +6,7 @@ altitude: logical
 status: draft
 owner: "@handle"
 updated: {{DATE}}
+# repos: [service-repo]
 links:
   parent: [SYS-001]
   # consumes: [CTR-001, EXT-001]

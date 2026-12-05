@@ -24,6 +24,7 @@ from validate import (
     iter_link_targets,
     load_schema,
     parse_frontmatter,
+    parse_project_config,
 )
 
 REVERSE_LINK_NAMES = {
@@ -137,6 +138,8 @@ def build_graph(root: Path, schema: dict[str, Any] | None = None) -> dict[str, d
             node["verdict"] = data["verdict"]
         if "spec" in data and isinstance(data["spec"], str):
             node["spec"] = spec_path(path, data["spec"], root)
+        if "repos" in data and isinstance(data["repos"], list):
+            node["repos"] = list(data["repos"])
         nodes[entity_id] = node
 
         for link_key, dst_id in iter_link_targets(links):
@@ -148,6 +151,24 @@ def build_graph(root: Path, schema: dict[str, Any] | None = None) -> dict[str, d
         node["reverse_links"] = {k: sort_ids(v) for k, v in sorted(rev.items())}
 
     return {k: nodes[k] for k in sort_ids(list(nodes))}
+
+
+def build_project_metadata(root: Path) -> dict[str, Any]:
+    """Return top-level project/repos metadata for graph.json, or {} if .hub/project.yaml is absent."""
+    data, err = parse_project_config(root)
+    if err is not None:
+        raise ValueError(f".hub/project.yaml: {err}")
+    if data is None:
+        return {}
+    meta: dict[str, Any] = {}
+    if isinstance(data.get("project"), str):
+        meta["project"] = data["project"]
+    repos = data.get("repos")
+    if isinstance(repos, dict):
+        if not all(isinstance(k, str) for k in repos):
+            raise ValueError(".hub/project.yaml: repo aliases must be strings")
+        meta["repos"] = {k: dict(v) if isinstance(v, dict) else v for k, v in sorted(repos.items())}
+    return meta
 
 
 def escape_cell(text: str) -> str:
@@ -226,13 +247,15 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         schema = load_schema(root)
+        project_meta = build_project_metadata(root)
         nodes = build_graph(root, schema)
         index_text = render_index_md(nodes, schema)
     except (ValueError, KeyError, OSError) as exc:
         print(f"ERROR: {exc}. Run 'make validate' first.", file=sys.stderr)
         return 1
 
-    graph_text = json.dumps({"entities": nodes}, indent=2, ensure_ascii=False) + "\n"
+    graph_doc: dict[str, Any] = {**project_meta, "entities": nodes}
+    graph_text = json.dumps(graph_doc, indent=2, ensure_ascii=False) + "\n"
 
     if args.check:
         stale = [str(p.relative_to(root)) for p, text in ((graph_path, graph_text), (index_path, index_text))

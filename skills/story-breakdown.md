@@ -17,6 +17,7 @@ Decompose an `approved` 1,000' logical design into logically grouped Epics (`EPC
 1. Look up the target `CMP` ID in `INDEX.md` (or `.hub/graph.json`).
 2. Read:
    - `design/00-foundations/glossary.md`
+   - `.hub/project.yaml` (or top-level `repos` in `.hub/graph.json`), if present, to see declared external repository aliases and URLs
    - The target `CMP` file
    - All `CTR` files in `exposes` and `consumes`
    - All `DOM` files whose `parent` is this `CMP` (found via `children` in `INDEX.md` / `.hub/graph.json`)
@@ -57,14 +58,15 @@ IDs are sequential and never reused. If a parallel branch merges the same ID fir
   - Leave newly generated `EPC`, `STR`, and `VER` files in `status: draft`; move them to `in_review` while an advisory review (`skills/advisory-review.md`) is under way, and to `ready` once it resolves with `verdict: approved`.
   - A story that cannot proceed gets `status: blocked` plus `blocked_by: [QST-XXX]` (required with `blocked`).
   - Replace the placeholder owner `@handle` with a real one; it is rejected on live entities.
+  - When `.hub/project.yaml` is present, set `repos: [<alias>, ...]` on `EPC`, `STR`, and `VER` using declared aliases, keeping each `STR`/`VER`'s `repos` within its parent `EPC`'s `repos` (`repos_must_be_declared`, `child_repos_within_epic`). Omit `repos` in hubs without `.hub/project.yaml`.
   - Omit unused link keys (no empty `[]` arrays).
   - Keep `title` double-quoted.
 - **Story (`STR`) quality bar:**
   - Explicit **In Scope** and **Out of Scope** bullets.
-  - Concrete **Target Files / Modules** paths.
+  - Concrete **Target Files / Modules** paths—qualified as `<repo-alias>:path/to/file` in multi-repo hubs (`.hub/project.yaml`), or plain relative paths (`src/...`) in single-repo hubs.
   - Deterministic **Implementation Details** referencing exact field names from `DOM`, exact payloads/status codes from `CTR`, and exact constraints from `NFR`/`ADR`.
   - Checkable **Acceptance Criteria** and an **Edge Cases & Error Handling** table.
-  - **Verification** section pointing to the linked `VER-XXX` harness.
+  - **Verification** section pointing to the linked `VER-XXX` harness (and in `VER`, naming the repo alias that runs each verification command when using `.hub/project.yaml`).
 - **Epic (`EPC`) ordering:** List the exact execution order of child `STR` and `VER` IDs in **Execution Order & Dependencies**.
 - **Epic completion (`epic_done_requires_children_done`):** An `EPC` cannot be `done` while any non-retired child `STR` is not `done` or any non-retired child `VER` is `draft`, `in_review`, or `blocked`. Retire abandoned stories as `superseded` or `deprecated` rather than leaving them open.
 

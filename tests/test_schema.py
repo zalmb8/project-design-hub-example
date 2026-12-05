@@ -163,6 +163,19 @@ cases += [
  (False, "spec without openapi/asyncapi marker", e("CTR-001", spec="CTR-001-x.yaml"), "spec"),
  (False, "spec with another extension", e("CTR-001", spec="CTR-001-x.openapi.txt"), "spec"),
  (False, "spec on non-contract", e("CMP-002", spec="CMP-002-x.openapi.yaml"), "spec"),
+ # repos (optional external repo aliases on CMP, EPC, STR, VER)
+ *[(True, f"repos accepted on {p}", e(f"{p}-001", repos=["billing-api", "web-app-2"]), None)
+   for p in ["CMP", "EPC", "STR", "VER"]],
+ (False, "empty repos array on CMP", e("CMP-001", repos=[]), "repos"),
+ (False, "empty repos array on STR", e("STR-001", repos=[]), "repos"),
+ (False, "duplicate repo aliases", e("STR-001", repos=["billing-api", "billing-api"]), "repos"),
+ (False, "uppercase repo alias", e("CMP-001", repos=["Billing-API"]), "repos"),
+ (False, "underscore repo alias", e("EPC-001", repos=["billing_api"]), "repos"),
+ (False, "leading hyphen repo alias", e("VER-001", repos=["-billing"]), "repos"),
+ (False, "empty string repo alias", e("STR-001", repos=[""]), "repos"),
+ (False, "scalar repos instead of list", e("CMP-001", repos="billing-api"), "repos"),
+ *[(False, f"repos disallowed on {p}", e(f"{p}-001", repos=["billing-api"]), "repos")
+   for p in ["NFR", "SYS", "ACT", "EXT", "FLW", "CTR", "DOM", "QST", "SPK", "RFC", "ADR", "ASM", "REV"]],
 ]
 
 
@@ -211,19 +224,25 @@ with tempfile.TemporaryDirectory() as d:
     missing = run("--check")
     gen = run()
     fresh = run("--check")
-    (tmp / ".hub" / "schema.json").write_text((tmp / ".hub" / "schema.json").read_text().replace('"version": 11', '"version": 1'))
+    (tmp / ".hub" / "schema.json").write_text((tmp / ".hub" / "schema.json").read_text().replace(f'"version": {X["version"]}', '"version": 1'))
     stale = run("--check")
+    run()
+    (tmp / ".hub" / "project.schema.json").write_text("{}\n")
+    stale_project = run("--check")
     repo = subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_schema.py"), "--check"], check=False, capture_output=True, text=True)
     for name, ok in {
-        "gen_schema.py --check fails when schema.json is missing": missing.returncode == 1,
-        "gen_schema.py writes schema.json": gen.returncode == 0,
+        "gen_schema.py --check fails when schemas are missing": missing.returncode == 1,
+        "gen_schema.py writes schema.json and project.schema.json": gen.returncode == 0
+            and (tmp / ".hub" / "project.schema.json").is_file(),
         "gen_schema.py --check passes when fresh": fresh.returncode == 0,
-        "gen_schema.py --check fails when stale": stale.returncode == 1 and "out of date" in stale.stderr,
-        "repo .hub/schema.json matches gen_schema.py": repo.returncode == 0,
+        "gen_schema.py --check fails when schema.json is stale": stale.returncode == 1 and "out of date" in stale.stderr,
+        "gen_schema.py --check fails when project.schema.json is stale": stale_project.returncode == 1
+            and "out of date" in stale_project.stderr,
+        "repo .hub/schema.json and .hub/project.schema.json match gen_schema.py": repo.returncode == 0,
     }.items():
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
 
-total = len(cases) + len(checks) + 5
+total = len(cases) + len(checks) + 6
 print(f"\n{total-fails}/{total} as expected")
 sys.exit(1 if fails else 0)

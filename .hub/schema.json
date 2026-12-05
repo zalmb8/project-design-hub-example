@@ -899,6 +899,16 @@
             "required": [
               "parent"
             ]
+          },
+          "repos": {
+            "description": "Implementation repository aliases (declared in .hub/project.yaml) that this entity maps to.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
           }
         },
         "required": [
@@ -1149,6 +1159,16 @@
             "required": [
               "implements"
             ]
+          },
+          "repos": {
+            "description": "Implementation repository aliases (declared in .hub/project.yaml) that this entity maps to.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
           }
         },
         "required": [
@@ -1269,6 +1289,16 @@
               "parent",
               "implements"
             ]
+          },
+          "repos": {
+            "description": "Implementation repository aliases (declared in .hub/project.yaml) that this entity maps to.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
           }
         },
         "required": [
@@ -1368,6 +1398,16 @@
             "required": [
               "parent"
             ]
+          },
+          "repos": {
+            "description": "Implementation repository aliases (declared in .hub/project.yaml) that this entity maps to.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
           }
         },
         "required": [
@@ -1771,7 +1811,7 @@
     }
   },
   "x-hub": {
-    "version": 11,
+    "version": 12,
     "id": {
       "format": "{prefix}-{number}",
       "number_width": 3,
@@ -2005,6 +2045,17 @@
       "design/00-foundations/glossary.md",
       "design/01-context/conceptual-domain.md"
     ],
+    "project_config": {
+      "file": ".hub/project.yaml",
+      "schema": ".hub/project.schema.json",
+      "repo_alias_pattern": "^[a-z0-9][a-z0-9-]*$",
+      "repo_entities": [
+        "CMP",
+        "EPC",
+        "STR",
+        "VER"
+      ]
+    },
     "contract_specs": {
       "rule": "An OpenAPI or AsyncAPI document sits beside its CTR markdown file with the same basename, e.g. CTR-001-invoice-api.md and CTR-001-invoice-api.openapi.yaml. The .md file carries the frontmatter and names the document in spec.",
       "extensions": [
@@ -2586,6 +2637,13 @@
           ".openapi.": "openapi",
           ".asyncapi.": "asyncapi"
         }
+      },
+      "repos_must_be_declared": {
+        "description": "Every repo alias in an entity's repos frontmatter must be declared under repos in .hub/project.yaml."
+      },
+      "child_repos_within_epic": {
+        "description": "When both an epic and a child story or verification declare repos, every repo on the child should also be listed on the parent epic.",
+        "severity": "warning"
       }
     }
   }
