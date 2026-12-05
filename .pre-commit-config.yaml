@@ -1,0 +1,33 @@
+# Install once: pip install pre-commit && pre-commit install
+# Run on demand: pre-commit run --all-files
+# Like the Makefile, the local hooks use this checkout's .venv/bin/python when it
+# exists and python3 otherwise; that interpreter needs requirements-dev.lock
+# (or requirements-dev.txt) installed.
+repos:
+  - repo: local
+    hooks:
+      - id: gen-schema-check
+        name: schema.json matches gen_schema.py
+        entry: sh -c 'if [ -x .venv/bin/python ]; then exec .venv/bin/python scripts/gen_schema.py --check; else exec python3 scripts/gen_schema.py --check; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: validate-hub
+        name: validate design hub
+        entry: sh -c 'if [ -x .venv/bin/python ]; then exec .venv/bin/python scripts/validate.py; else exec python3 scripts/validate.py; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-index
+        name: INDEX.md and graph.json are up to date
+        entry: sh -c 'if [ -x .venv/bin/python ]; then exec .venv/bin/python scripts/build_index.py --check; else exec python3 scripts/build_index.py --check; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: d4df4cec471ce155946474590d7b95920f623ccb # frozen: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+        # Reads .markdownlint.json from the repository root.
+        files: ^(\.hub/templates/|design/|skills/|[^/]+\.md$)

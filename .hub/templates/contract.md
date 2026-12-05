@@ -8,7 +8,7 @@ owner: "@handle"
 updated: {{DATE}}
 # spec: {{ID}}-<slug>.openapi.yaml
 links:
-  parent: [SYS-001]
+  parent: [SYS-001] # SYS or EXT
   # governed_by: [NFR-001, ADR-001]
   # verified_by: [VER-001]
   # blocked_by: [QST-001]

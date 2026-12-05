@@ -4,8 +4,8 @@ type: nfr
 title: "API Authentication and Tenant Isolation"
 altitude: foundation
 status: active
-owner: "@handle"
-updated: 2026-11-30
+owner: "@zalmb8"
+updated: 2026-12-04
 links:
 ---
 
