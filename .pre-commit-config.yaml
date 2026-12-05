@@ -14,13 +14,13 @@ repos:
         always_run: true
       - id: validate-hub
         name: validate design hub
-        entry: sh -c 'if [ -x .venv/bin/python ]; then exec .venv/bin/python scripts/validate.py; else exec python3 scripts/validate.py; fi'
+        entry: sh -c 'PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python; "$PY" scripts/validate.py && "$PY" scripts/validate.py --strict --root examples/billing-mvp --schema .hub/schema.json'
         language: system
         pass_filenames: false
         always_run: true
       - id: check-index
         name: INDEX.md and graph.json are up to date
-        entry: sh -c 'if [ -x .venv/bin/python ]; then exec .venv/bin/python scripts/build_index.py --check; else exec python3 scripts/build_index.py --check; fi'
+        entry: sh -c 'PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python; "$PY" scripts/build_index.py --check && "$PY" scripts/build_index.py --check --root examples/billing-mvp --schema .hub/schema.json'
         language: system
         pass_filenames: false
         always_run: true
@@ -30,4 +30,4 @@ repos:
     hooks:
       - id: markdownlint-cli2
         # Reads .markdownlint.json from the repository root.
-        files: ^(\.hub/templates/|design/|skills/|[^/]+\.md$)
+        files: ^(\.hub/templates/|design/|examples/|skills/|[^/]+\.md$)

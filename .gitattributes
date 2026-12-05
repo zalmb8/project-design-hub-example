@@ -2,3 +2,6 @@
 INDEX.md linguist-generated=true
 .hub/graph.json linguist-generated=true
 .hub/counters.json linguist-generated=true
+examples/*/INDEX.md linguist-generated=true
+examples/*/.hub/graph.json linguist-generated=true
+examples/*/.hub/counters.json linguist-generated=true
