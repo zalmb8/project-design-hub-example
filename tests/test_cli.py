@@ -12,6 +12,8 @@ Exits 1 if any case does not give the expected result.
 
 from __future__ import annotations
 
+import ast
+import importlib.util
 import json
 import os
 import re
@@ -621,11 +623,22 @@ def main() -> int:
               bad_cli_schema.returncode == 1 and "Schema not found" in bad_cli_schema.stderr,
               bad_cli_schema.stdout + bad_cli_schema.stderr)
 
-        # 10. Verify setup.py build hook collects all required bundled assets, cleans stale files, and skips editable
-        sys.path.insert(0, str(ROOT))
-        import setup as setup_mod
-
-        bundled_list = set(setup_mod._iter_asset_relpaths())
+        # 10. Verify setup.py bundles all required assets (pure AST, works without setuptools on Python 3.12)
+        setup_tree = ast.parse((ROOT / "setup.py").read_text(encoding="utf-8"))
+        setup_consts: dict[str, tuple[str, ...]] = {}
+        for node in setup_tree.body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                name = node.targets[0].id
+                if name in ("SINGLE_ASSETS", "GLOB_ASSETS"):
+                    setup_consts[name] = ast.literal_eval(node.value)
+        bundled_list: set[str] = set()
+        for rel in setup_consts.get("SINGLE_ASSETS", ()):
+            if (ROOT / rel).is_file():
+                bundled_list.add(rel)
+        for pattern in setup_consts.get("GLOB_ASSETS", ()):
+            for p in sorted(ROOT.glob(pattern)):
+                if p.is_file():
+                    bundled_list.add(p.relative_to(ROOT).as_posix())
         expected_bundled = {
             ".hub/schema.json",
             ".hub/project.schema.json",
@@ -644,39 +657,44 @@ def main() -> int:
             f"missing: {sorted(expected_bundled - bundled_list)}",
         )
 
-        from setuptools import Distribution
+        # Runtime BuildPyWithAssets checks when setuptools is installed (skipped on bare Python 3.12 CI)
+        if importlib.util.find_spec("setuptools") is not None:
+            sys.path.insert(0, str(ROOT))
+            from setuptools import Distribution
 
-        build_lib = Path(tmpdir) / "fake-build-lib"
-        stale_file = build_lib / "design_hub" / "assets" / "skills" / "stale-removed-skill.md"
-        stale_file.parent.mkdir(parents=True, exist_ok=True)
-        stale_file.write_text("# stale\n", encoding="utf-8")
+            import setup as setup_mod
 
-        dist = Distribution({"name": "design-hub", "packages": []})
-        cmd = setup_mod.BuildPyWithAssets(dist)
-        cmd.build_lib = str(build_lib)
-        cmd.editable_mode = False
-        cmd._copy_framework_assets()
-        check(
-            "BuildPyWithAssets removes stale assets before copying fresh ones",
-            not stale_file.exists()
-            and (build_lib / "design_hub" / "assets" / ".hub" / "schema.json").is_file()
-            and (build_lib / "design_hub" / "assets" / ".hub" / "project.schema.json").is_file()
-            and (build_lib / "design_hub" / "assets" / ".hub" / "templates" / "project.yaml").is_file(),
-        )
+            build_lib = Path(tmpdir) / "fake-build-lib"
+            stale_file = build_lib / "design_hub" / "assets" / "skills" / "stale-removed-skill.md"
+            stale_file.parent.mkdir(parents=True, exist_ok=True)
+            stale_file.write_text("# stale\n", encoding="utf-8")
 
-        editable_lib = Path(tmpdir) / "fake-editable-lib"
-        cmd_ed = setup_mod.BuildPyWithAssets(dist)
-        cmd_ed.build_lib = str(editable_lib)
-        cmd_ed.editable_mode = True
-        cmd_ed.initialize_options()
-        cmd_ed.finalize_options()
-        cmd_ed.build_lib = str(editable_lib)
-        cmd_ed.run()
-        check(
-            "BuildPyWithAssets skips asset copy and outputs in editable_mode",
-            not (editable_lib / "design_hub" / "assets").exists()
-            and not any("design_hub/assets" in o for o in cmd_ed.get_outputs()),
-        )
+            dist = Distribution({"name": "design-hub", "packages": []})
+            cmd = setup_mod.BuildPyWithAssets(dist)
+            cmd.build_lib = str(build_lib)
+            cmd.editable_mode = False
+            cmd._copy_framework_assets()
+            check(
+                "BuildPyWithAssets removes stale assets before copying fresh ones",
+                not stale_file.exists()
+                and (build_lib / "design_hub" / "assets" / ".hub" / "schema.json").is_file()
+                and (build_lib / "design_hub" / "assets" / ".hub" / "project.schema.json").is_file()
+                and (build_lib / "design_hub" / "assets" / ".hub" / "templates" / "project.yaml").is_file(),
+            )
+
+            editable_lib = Path(tmpdir) / "fake-editable-lib"
+            cmd_ed = setup_mod.BuildPyWithAssets(dist)
+            cmd_ed.build_lib = str(editable_lib)
+            cmd_ed.editable_mode = True
+            cmd_ed.initialize_options()
+            cmd_ed.finalize_options()
+            cmd_ed.build_lib = str(editable_lib)
+            cmd_ed.run()
+            check(
+                "BuildPyWithAssets skips asset copy and outputs in editable_mode",
+                not (editable_lib / "design_hub" / "assets").exists()
+                and not any("design_hub/assets" in o for o in cmd_ed.get_outputs()),
+            )
 
     print(f"\n{sum(results)}/{len(results)} as expected")
     return 0 if all(results) else 1
