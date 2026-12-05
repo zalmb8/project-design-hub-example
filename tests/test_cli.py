@@ -779,17 +779,31 @@ def main() -> int:
             and '"validate / validate"' in dry_human.stdout
             and "allow-approved-edit" in dry_human.stdout
             and "delete_branch_on_merge=true" in dry_human.stdout
-            and "Org-level Rulesets" in dry_human.stdout
-            and "Merge Queue" in dry_human.stdout,
+            and "Collaborator permissions" in dry_human.stdout
+            and "Framework tag immutability" in dry_human.stdout
+            and "Org-level" not in dry_human.stdout
+            and "Merge Queue" not in dry_human.stdout,
             dry_human.stdout + dry_human.stderr,
         )
 
-        # Remote parsing edge cases and invalid --repo errors (no raw tracebacks)
+        # Remote parsing edge cases and invalid --repo / --allow-label errors (no raw tracebacks)
         check(
-            "parse_github_remote handles https without .git and ssh:// URLs",
+            "parse_github_remote handles https without .git, ssh://, and ssh:// with explicit port",
             github_setup.parse_github_remote("https://github.com/acme/hub") == "acme/hub"
-            and github_setup.parse_github_remote("ssh://git@github.com/acme/hub.git") == "acme/hub",
+            and github_setup.parse_github_remote("ssh://git@github.com/acme/hub.git") == "acme/hub"
+            and github_setup.parse_github_remote("ssh://git@github.com:22/acme/hub.git") == "acme/hub",
         )
+        for non_gh_remote in ("https://gitlab.com/org/repo.git", "git@gitlab.com:org/repo.git"):
+            non_gh_err = ""
+            try:
+                github_setup.parse_github_remote(non_gh_remote)
+            except github_setup.GitHubSetupError as exc:
+                non_gh_err = str(exc)
+            check(
+                f"parse_github_remote rejects non-GitHub remote {non_gh_remote!r}",
+                "Could not parse a GitHub owner/repo" in non_gh_err,
+                non_gh_err,
+            )
         missing_origin = run_cli("github-setup", "--root", str(gh_repo_no_origin), "--dry-run")
         check(
             "github-setup fails cleanly when origin remote is missing",
@@ -798,7 +812,7 @@ def main() -> int:
             and "Traceback" not in missing_origin.stderr,
             missing_origin.stdout + missing_origin.stderr,
         )
-        for bad_gh_repo in ("not-a-repo", "owner/repo;evil", "a/b/c", "owner/.."):
+        for bad_gh_repo in ("not-a-repo", "owner/repo;evil", "a/b/c", "owner/..", "./repo", "owner/.", "./."):
             bad_gh = run_cli("github-setup", "--repo", bad_gh_repo, "--dry-run")
             check(
                 f"github-setup rejects invalid --repo {bad_gh_repo!r}",
@@ -807,16 +821,33 @@ def main() -> int:
                 and "Traceback" not in bad_gh.stderr,
                 bad_gh.stdout + bad_gh.stderr,
             )
+        for bad_label in ("-f", "--evil", "   "):
+            bad_lbl_proc = run_cli("github-setup", "--repo", "acme/hub", f"--allow-label={bad_label}", "--dry-run")
+            check(
+                f"github-setup rejects invalid --allow-label {bad_label!r}",
+                bad_lbl_proc.returncode == 1
+                and "--allow-label" in bad_lbl_proc.stderr
+                and "Traceback" not in bad_lbl_proc.stderr,
+                bad_lbl_proc.stdout + bad_lbl_proc.stderr,
+            )
 
-        # Idempotent apply via mocked runner: POST when absent, PUT when existing
+        # Idempotent apply via mocked runner: POST when absent (ignoring tag & Org rulesets), PUT when repo ruleset exists
         recorded_create: list[tuple[list[str], str | None]] = []
 
         def fake_runner_create(cmd: list[str], input_text: str | None) -> subprocess.CompletedProcess[str]:
             recorded_create.append((cmd, input_text))
-            if cmd == ["gh", "api", "repos/acme/hub/rulesets"]:
-                # Include a tag ruleset with the same name to verify branch-target filtering
+            if cmd == ["gh", "api", "repos/acme/hub/rulesets?includes_parents=false"]:
+                # Include a tag ruleset and an inherited Organization ruleset with the same name
                 return subprocess.CompletedProcess(
-                    cmd, 0, stdout=json.dumps([{"id": 99, "name": "Protect main", "target": "tag"}]), stderr=""
+                    cmd,
+                    0,
+                    stdout=json.dumps(
+                        [
+                            {"id": 99, "name": "Protect main", "target": "tag", "source_type": "Repository"},
+                            {"id": 77, "name": "Protect main", "target": "branch", "source_type": "Organization"},
+                        ]
+                    ),
+                    stderr="",
                 )
             if cmd[:4] == ["gh", "api", "-X", "POST"]:
                 return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"id": 101}), stderr="")
@@ -832,18 +863,17 @@ def main() -> int:
         create_cmds = [c for c, _ in recorded_create]
         post_payload = json.loads(recorded_create[1][1] or "{}")
         check(
-            "github-setup creates ruleset (POST), override label (--force), and patches delete_branch_on_merge",
+            "github-setup ignores tag/Organization rulesets, queries includes_parents=false, and creates via POST with -- label guard",
             created_summary["ruleset_action"] == "created"
             and created_summary["ruleset_id"] == 101
             and create_cmds
             == [
-                ["gh", "api", "repos/acme/hub/rulesets"],
+                ["gh", "api", "repos/acme/hub/rulesets?includes_parents=false"],
                 ["gh", "api", "-X", "POST", "repos/acme/hub/rulesets", "--input", "-"],
                 [
                     "gh",
                     "label",
                     "create",
-                    "allow-approved-edit",
                     "--repo",
                     "acme/hub",
                     "--color",
@@ -851,6 +881,8 @@ def main() -> int:
                     "--description",
                     github_setup.ALLOW_LABEL_DESCRIPTION,
                     "--force",
+                    "--",
+                    "allow-approved-edit",
                 ],
                 ["gh", "api", "-X", "PATCH", "repos/acme/hub", "-F", "delete_branch_on_merge=true"],
             ]
@@ -862,9 +894,14 @@ def main() -> int:
 
         def fake_runner_update(cmd: list[str], input_text: str | None) -> subprocess.CompletedProcess[str]:
             recorded_update.append((cmd, input_text))
-            if cmd == ["gh", "api", "repos/acme/hub/rulesets"]:
+            if cmd == ["gh", "api", "repos/acme/hub/rulesets?includes_parents=false"]:
                 return subprocess.CompletedProcess(
-                    cmd, 0, stdout=json.dumps([{"id": 42, "name": "Protect main", "target": "branch"}]), stderr=""
+                    cmd,
+                    0,
+                    stdout=json.dumps(
+                        [{"id": 42, "name": "Protect main", "target": "branch", "source_type": "Repository"}]
+                    ),
+                    stderr="",
                 )
             return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"id": 42}), stderr="")
 

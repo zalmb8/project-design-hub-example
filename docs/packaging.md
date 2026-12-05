@@ -80,8 +80,8 @@ After pushing the initialized hub to GitHub, apply branch protection, the overri
 # Preview exact ruleset JSON, label, and repo settings (works without gh auth)
 design-hub github-setup --dry-run
 
-# Export structured JSON for Org Rulesets or Terraform
-design-hub github-setup --repo my-org/my-project-design-hub --team --dry-run --json
+# Export structured JSON summary of the planned configuration
+design-hub github-setup --repo my-user/my-project-design-hub --team --dry-run --json
 
 # Apply in solo mode (0 required approving reviews, CODEOWNERS optional)
 design-hub github-setup
@@ -95,6 +95,8 @@ design-hub github-setup --repo my-org/my-project-design-hub --team
 
 Equivalent `Makefile` shortcut inside a thin hub: `make github-setup [REPO=owner/repo] [TEAM=1] [DRY_RUN=1]`.
 
+Optional flags customize detection and naming: `--root PATH` (git repo root for `origin` remote detection), `--check-context NAME` (default `"validate / validate"` for reusable `validate-hub.yml`; pass `--check-context validate` when running against a repository using a direct workflow such as this framework repo), `--allow-label NAME` (default `"allow-approved-edit"`), and `--ruleset-name NAME` (default `"Protect main"`).
+
 ### What Is Configured Automatically
 
 | Source | Setting | Details |
@@ -106,15 +108,13 @@ Equivalent `Makefile` shortcut inside a thin hub: `make github-setup [REPO=owner
 | `design-hub github-setup` | `allow-approved-edit` PR label | Creates or updates the `#d93f0b` override label used by the protected-design diff guard (`gh label create --force`). |
 | `design-hub github-setup` | Auto-delete head branches | Sets `delete_branch_on_merge=true` on the repository via `gh api -X PATCH`. |
 
-### Manual / Org-Level Governance (Cannot Be Automated Per-Repo)
+### Manual Repository Governance
 
-Some GitHub controls live at the Organization/Enterprise level or depend on team policy and cannot be safely automated by a per-repo setup command:
+A few repository-level governance controls depend on maintainer policy or live on the separate framework repository and are configured manually:
 
 | Governance Control | Scope | What to Configure Manually |
 | :--- | :--- | :--- |
-| **GitHub Organization Rulesets** | Org | For zero-touch Day-0 governance across every design hub at work, run `design-hub github-setup --team --dry-run --json` and apply the `.ruleset` payload once as an **Organization Ruleset** targeting repository name pattern `*-design-hub` or a custom repository property (for example, `type: design-hub`). |
-| **GitHub Merge Queue** | Org / Enterprise | On high-concurrency design hubs, enable **Merge Queue** on the default branch (GitHub Org/Enterprise plans) to serialize merges and prevent sequential ID / `.hub/counters.json` races across parallel PRs. |
-| **Restricting `allow-approved-edit` label permissions** | Repo / Org Roles | Anyone with GitHub **Triage** or **Write** access can add or remove PR labels—including `allow-approved-edit`. Restrict Triage/Write roles to authorized maintainers so untrusted contributors cannot self-authorize in-place edits to approved designs. |
+| **Collaborator permissions for `allow-approved-edit`** | Repo Collaborators | Any collaborator with triage or write access can add or remove PR labels—including `allow-approved-edit`. Only grant collaborator access to trusted maintainers so untrusted contributors cannot self-authorize in-place edits to approved designs. |
 | **Tag Rulesets on the Framework Repo** | Framework Repo | Add a GitHub **Tag Ruleset** targeting `refs/tags/v*` (blocking deletion and updates) on the framework repository so pinned downstream tags (`@v0.1.0`, etc.) are immutable. |
 | **Switching to strict CI validation** | Per-Hub Workflow | Once a hub is past initial drafting and ready to require an approving `REV` for every promoted entity, set `strict: true` in `.github/workflows/validate.yml` (or pass `--strict` to `design-hub init` from Day 1). |
 
@@ -131,7 +131,7 @@ design-hub new --type cmp --title "Billing Service" --owner @team --parent SYS-0
 design-hub renumber --old CMP-002 --new CMP-003 [--dry-run]
 design-hub check-diff [--base main] [--working-tree] [--allow-approved-edit]
 design-hub sync [--root PATH] [--check] [--dry-run]
-design-hub github-setup [--repo OWNER/REPO] [--team] [--dry-run] [--json]
+design-hub github-setup [--repo OWNER/REPO] [--root PATH] [--team] [--check-context NAME] [--allow-label NAME] [--ruleset-name NAME] [--dry-run] [--json]
 ```
 
 ### Optional Local Overrides

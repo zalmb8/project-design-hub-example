@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 HTTPS_GITHUB_RE = re.compile(r"^https?://(?:[^/@]+@)?github\.com/(.+)$", re.IGNORECASE)
-SSH_URL_GITHUB_RE = re.compile(r"^ssh://(?:[^/@]+@)?github\.com/(.+)$", re.IGNORECASE)
+SSH_URL_GITHUB_RE = re.compile(r"^ssh://(?:[^/@]+@)?github\.com(?::\d+)?/(.+)$", re.IGNORECASE)
 SCP_GITHUB_RE = re.compile(r"^(?:[^/@:]+@)?github\.com:(.+)$", re.IGNORECASE)
 
 DEFAULT_CHECK_CONTEXT = "validate / validate"
@@ -30,10 +30,9 @@ ALLOW_LABEL_DESCRIPTION = "Allow intentional in-place edits to approved/active/a
 GITHUB_ACTIONS_INTEGRATION_ID = 15368
 
 MANUAL_REMINDERS: tuple[str, ...] = (
-    "Org-level Rulesets: for zero-touch Day-0 governance across multiple hubs, apply this ruleset JSON once as a GitHub Organization Ruleset targeting '*-design-hub' or a custom property (e.g., type: design-hub).",
-    "GitHub Merge Queue (Org/Enterprise plans): enable Merge Queue on high-concurrency hubs to serialize merges and prevent sequential ID / .hub/counters.json conflicts.",
-    "Label permissions: anyone with GitHub Triage or Write access can apply the override label; restrict Triage/Write roles to authorized maintainers.",
+    "Collaborator permissions: any collaborator with triage or write access can apply the override label; only grant collaborator access to trusted maintainers.",
     "Framework tag immutability: add a Tag Ruleset on the framework repository protecting 'refs/tags/v*' so pinned framework tags cannot be moved or deleted.",
+    "Strict CI validation: once ready to require an approving REV for every promoted entity, set 'strict: true' in .github/workflows/validate.yml (or pass --strict to design-hub init).",
 )
 
 
@@ -61,7 +60,7 @@ def _validate_non_empty_text(label: str, value: str) -> str:
 def validate_repo(repo: str) -> str:
     """Validate and return a GitHub 'owner/repo' string."""
     cleaned = repo.strip()
-    if not REPO_RE.fullmatch(cleaned) or ".." in cleaned.split("/"):
+    if not REPO_RE.fullmatch(cleaned) or any(part in (".", "..") for part in cleaned.split("/")):
         raise GitHubSetupError(
             f"--repo must match 'owner/repo' (letters, digits, '.', '_', '-'): {repo!r}"
         )
@@ -189,6 +188,8 @@ def apply_github_setup(
     """Plan or idempotently apply GitHub governance configuration for a design hub repository."""
     validated_context = _validate_non_empty_text("--check-context", check_context)
     validated_label = _validate_non_empty_text("--allow-label", allow_label)
+    if validated_label.startswith("-"):
+        raise GitHubSetupError(f"--allow-label must not start with '-': {allow_label!r}")
     validated_ruleset_name = _validate_non_empty_text("--ruleset-name", ruleset_name)
 
     resolved_root = (root if root is not None else Path.cwd()).resolve()
@@ -228,18 +229,19 @@ def apply_github_setup(
             "or pass --dry-run to inspect/export the planned configuration."
         )
 
-    # 1. Branch Ruleset (idempotent create-or-update by name)
-    existing_raw = _run_gh(["gh", "api", f"repos/{resolved_repo}/rulesets"], runner=runner)
+    # 1. Branch Ruleset (idempotent create-or-update by name, repo-scoped only)
+    rulesets_query = f"repos/{resolved_repo}/rulesets?includes_parents=false"
+    existing_raw = _run_gh(["gh", "api", rulesets_query], runner=runner)
     try:
         existing_rulesets = json.loads(existing_raw) if existing_raw.strip() else []
     except ValueError as exc:
         raise GitHubSetupError(
-            f"Unexpected non-JSON response from 'gh api repos/{resolved_repo}/rulesets': {exc}"
+            f"Unexpected non-JSON response from 'gh api {rulesets_query}': {exc}"
         ) from exc
 
     if not isinstance(existing_rulesets, list):
         raise GitHubSetupError(
-            f"Expected JSON array from 'gh api repos/{resolved_repo}/rulesets', got {type(existing_rulesets).__name__}."
+            f"Expected JSON array from 'gh api {rulesets_query}', got {type(existing_rulesets).__name__}."
         )
 
     existing_match = next(
@@ -249,6 +251,7 @@ def apply_github_setup(
             if isinstance(item, dict)
             and item.get("name") == validated_ruleset_name
             and item.get("target", "branch") == "branch"
+            and item.get("source_type", "Repository") == "Repository"
             and item.get("id") is not None
         ),
         None,
@@ -279,13 +282,12 @@ def apply_github_setup(
             if isinstance(created_obj, dict) and created_obj.get("id") is not None:
                 summary["ruleset_id"] = created_obj["id"]
 
-    # 2. Override PR Label (idempotent create-or-update via --force)
+    # 2. Override PR Label (idempotent create-or-update via --force; `--` prevents flag injection)
     _run_gh(
         [
             "gh",
             "label",
             "create",
-            validated_label,
             "--repo",
             resolved_repo,
             "--color",
@@ -293,6 +295,8 @@ def apply_github_setup(
             "--description",
             ALLOW_LABEL_DESCRIPTION,
             "--force",
+            "--",
+            validated_label,
         ],
         runner=runner,
     )
@@ -345,7 +349,7 @@ def format_human_summary(summary: dict[str, Any]) -> str:
         lines.append("  - Repository setting 'delete_branch_on_merge': enabled")
 
     lines.append("")
-    lines.append("Manual / Org-level items to review (cannot be automated per-repo):")
+    lines.append("Manual governance items to review:")
     for reminder in summary["manual_reminders"]:
         lines.append(f"  - {reminder}")
 
