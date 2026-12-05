@@ -1,0 +1,113 @@
+"""Sync framework-managed docs in a thin design hub with the installed design-hub version."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from design_hub import __version__
+from design_hub.assets import managed_files, read_asset_bytes
+from design_hub.init_hub import (
+    DEFAULT_FRAMEWORK_REPO,
+    FRAMEWORK_META_REL,
+    build_framework_metadata,
+)
+
+NEVER_TOUCH_PREFIXES = ("design/",)
+NEVER_TOUCH_FILES = frozenset({"INDEX.md", ".hub/graph.json", ".hub/counters.json"})
+
+
+def _load_existing_meta(root: Path) -> dict[str, Any]:
+    path = root / FRAMEWORK_META_REL
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _expected_meta_bytes(root: Path, files: list[str]) -> bytes:
+    existing = _load_existing_meta(root)
+    framework_repo = str(existing.get("framework_repo") or DEFAULT_FRAMEWORK_REPO)
+    framework_ref = str(existing.get("framework_ref") or f"v{__version__}")
+    meta = build_framework_metadata(framework_repo, framework_ref, files)
+    return (json.dumps(meta, indent=2) + "\n").encode("utf-8")
+
+
+def plan_sync(root: Path) -> list[tuple[str, str, bytes]]:
+    """Return list of (rel_path, action['create'|'update'], target_bytes) for out-of-sync files."""
+    files = managed_files()
+    changes: list[tuple[str, str, bytes]] = []
+
+    for rel in files:
+        if rel in NEVER_TOUCH_FILES or rel.startswith(NEVER_TOUCH_PREFIXES):
+            raise RuntimeError(f"Refusing to manage protected hub file: {rel}")
+        expected = read_asset_bytes(rel)
+        dest = root / rel
+        if not dest.exists():
+            changes.append((rel, "create", expected))
+        elif dest.read_bytes() != expected:
+            changes.append((rel, "update", expected))
+
+    meta_rel = FRAMEWORK_META_REL.as_posix()
+    meta_bytes = _expected_meta_bytes(root, files)
+    meta_path = root / FRAMEWORK_META_REL
+    if not meta_path.exists():
+        changes.append((meta_rel, "create", meta_bytes))
+    elif meta_path.read_bytes() != meta_bytes:
+        changes.append((meta_rel, "update", meta_bytes))
+
+    return changes
+
+
+def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> int:
+    root_default = default_root if default_root is not None else Path.cwd()
+    parser = argparse.ArgumentParser(
+        description="Update framework-managed docs (AGENTS.md, CLAUDE.md, CONTRIBUTING.md, "
+        ".markdownlint.json, skills/*.md) to match the installed design-hub package."
+    )
+    parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
+    parser.add_argument("--check", action="store_true", help="Exit non-zero if any managed file is out of sync.")
+    parser.add_argument("--dry-run", action="store_true", help="Print planned changes without modifying files.")
+    args = parser.parse_args(argv)
+
+    root = args.root.resolve()
+    try:
+        changes = plan_sync(root)
+    except (OSError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    if not changes:
+        print(f"OK: Framework-managed files are in sync (design-hub {__version__}).")
+        return 0
+
+    if args.check:
+        print(
+            f"ERROR: {len(changes)} framework-managed file(s) out of sync with design-hub {__version__}:",
+            file=sys.stderr,
+        )
+        for rel, action, _ in changes:
+            print(f"  - {rel} ({'missing' if action == 'create' else 'modified'})", file=sys.stderr)
+        print("Run 'design-hub sync' to update framework-managed files.", file=sys.stderr)
+        return 1
+
+    if args.dry_run:
+        for rel, action, _ in changes:
+            print(f"Would {action} {rel}")
+        return 0
+
+    for rel, action, content in changes:
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(content)
+        verb = "Created" if action == "create" else "Updated"
+        print(f"{verb} {rel}")
+
+    print(f"Synced {len(changes)} file(s) to design-hub {__version__}.")
+    return 0

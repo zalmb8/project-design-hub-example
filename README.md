@@ -64,12 +64,29 @@ make check-diff BASE=main
 | `make validate` / `make validate-strict` | `scripts/validate.py [--strict]` | JSON Schema plus every rule in `x-hub.graph_rules`; `--strict` treats warnings as errors. |
 | `make index` | `scripts/build_index.py` | Writes `INDEX.md` (with `Links` and `Reverse Links` columns) and `.hub/graph.json`. |
 | `make lint` | `markdownlint-cli2` | Lints `*.md`, `design/**`, `skills/**`, `.hub/templates/**` with `.markdownlint.json`, like CI. |
-| `make test` | `tests/*.py` | Runs all six test suites. |
+| `make test` | `tests/*.py` | Runs all seven test suites. |
 | `make check` | — | `gen_schema.py --check`, `validate.py`, `build_index.py --check`, `make lint`, `make test`. |
 | `make check-diff` | `scripts/check_diff.py` | Protected-design diff guard. `BASE=` (default `main`); `ALLOW=1` for an authorized edit (CI: `allow-approved-edit` PR label). |
 | `make renumber` | `scripts/renumber.py` | `OLD=CMP-002 NEW=CMP-003 [DRY_RUN=1]`: renames the file and rewrites every reference, for ID collisions between parallel branches. |
 
 Optional: `pip install pre-commit && pre-commit install` runs the schema, validation, index, and markdownlint checks from `.pre-commit-config.yaml` on each commit.
+
+## Packaging & Independent Project Hubs
+
+This framework is also packaged as an installable Python CLI (`design-hub`) with a reusable GitHub Actions workflow (`.github/workflows/validate-hub.yml`) so individual projects can run ultra-thin design hubs without copying `scripts/`, `.hub/schema.json`, or `.hub/templates/`.
+
+```bash
+# Install from a pinned git tag
+pip install "design-hub @ git+https://github.com/<owner>/<framework-repo>.git@v0.1.0"
+
+# Bootstrap a new thin project design hub
+design-hub init ./my-hub --project "My Project" --owner "@my-org/arch" --framework-repo "<owner>/<framework-repo>" --ref "v0.1.0"
+
+# Upgrade framework-managed docs (AGENTS.md, skills/, etc.) after bumping the tag
+design-hub sync
+```
+
+See [docs/packaging.md](docs/packaging.md) for the full installation, CLI, reusable workflow, and upgrade guide.
 
 ## Parallel Branches
 

@@ -1,0 +1,106 @@
+name: Validate Thin Design Hub
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version used to run design-hub checks"
+        type: string
+        default: "3.12"
+        required: false
+      strict:
+        description: "Run design-hub validate --strict (treat warnings as errors)"
+        type: boolean
+        default: false
+        required: false
+      framework-ref:
+        description: "Git tag, branch, or SHA of the design-hub framework to install"
+        type: string
+        default: "main"
+        required: false
+      framework-repo:
+        description: "Optional GitHub owner/repo hosting design-hub (defaults to requirements-hub.txt if present)"
+        type: string
+        default: ""
+        required: false
+      allow-approved-edit-label:
+        description: "PR label that authorizes an intentional in-place edit to an approved entity"
+        type: string
+        default: "allow-approved-edit"
+        required: false
+      run-diff-guard:
+        description: "Run design-hub check-diff on pull requests"
+        type: boolean
+        default: true
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history so the protected-design diff guard can find the merge-base with the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Lint Markdown
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          config: .markdownlint.json
+          globs: |
+            *.md
+            design/**/*.md
+            skills/**/*.md
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install design-hub CLI
+        env:
+          FRAMEWORK_REPO: ${{ inputs.framework-repo }}
+          FRAMEWORK_REF: ${{ inputs.framework-ref }}
+        run: |
+          if [ -n "${FRAMEWORK_REPO}" ]; then
+            pip install "design-hub @ git+https://github.com/${FRAMEWORK_REPO}.git@${FRAMEWORK_REF}"
+          elif [ -f requirements-hub.txt ]; then
+            pip install -r requirements-hub.txt
+          else
+            pip install "design-hub @ git+https://github.com/${GITHUB_REPOSITORY}.git@${FRAMEWORK_REF}"
+          fi
+
+      - name: Validate design hub
+        env:
+          STRICT: ${{ inputs.strict }}
+        run: |
+          if [ "${STRICT}" = "true" ]; then
+            design-hub validate --strict
+          else
+            design-hub validate
+          fi
+
+      - name: Check index freshness
+        run: design-hub index --check
+
+      - name: Check framework-managed docs sync
+        run: design-hub sync --check
+
+      - name: Protected-design diff guard
+        if: ${{ inputs.run-diff-guard && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ALLOW_LABEL: ${{ inputs.allow-approved-edit-label }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.labels[].name' | grep -Fxq "${ALLOW_LABEL}"; then
+            export DESIGN_HUB_ALLOW_APPROVED_EDIT=1
+          else
+            export DESIGN_HUB_ALLOW_APPROVED_EDIT=0
+          fi
+          design-hub check-diff --base "origin/${BASE_REF}"

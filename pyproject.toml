@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "design-hub"
+version = "0.1.0"
+description = "Docs-as-Code, Spec-Driven Development CLI and schema framework for Project Design Hubs"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "jsonschema>=4.18",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+design-hub = "design_hub.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+design_hub = [
+    "assets/**/*",
+    "assets/**/.*/*",
+    "assets/.*",
+]
