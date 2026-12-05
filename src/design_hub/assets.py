@@ -17,6 +17,7 @@ MANAGED_ROOT_FILES: tuple[str, ...] = (
     "CLAUDE.md",
     "CONTRIBUTING.md",
     ".markdownlint.json",
+    ".github/PULL_REQUEST_TEMPLATE.md",
 )
 PROJECT_SCHEMA_NAME = "project.schema.json"
 

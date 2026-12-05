@@ -21,6 +21,7 @@ SINGLE_ASSETS = (
     ".hub/schema.json",
     ".hub/project.schema.json",
     ".hub/templates/project.yaml",
+    ".github/PULL_REQUEST_TEMPLATE.md",
     "AGENTS.md",
     "CLAUDE.md",
     "CONTRIBUTING.md",

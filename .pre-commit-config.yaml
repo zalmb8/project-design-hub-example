@@ -30,4 +30,4 @@ repos:
     hooks:
       - id: markdownlint-cli2
         # Reads .markdownlint.json from the repository root.
-        files: ^(\.hub/templates/|design/|examples/|skills/|[^/]+\.md$)
+        files: ^(\.hub/templates/|\.github/PULL_REQUEST_TEMPLATE\.md$|design/|examples/|skills/|[^/]+\.md$)

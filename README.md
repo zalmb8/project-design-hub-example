@@ -89,7 +89,10 @@ pip install "design-hub @ git+https://github.com/<owner>/<framework-repo>.git@v0
 # Bootstrap a new thin project design hub
 design-hub init ./my-hub --project "My Project" --owner "@my-org/arch" --framework-repo "<owner>/<framework-repo>" --ref "v0.1.0"
 
-# Upgrade framework-managed docs (AGENTS.md, skills/, etc.) after bumping the tag
+# Configure GitHub ruleset, override label, and auto-delete branches (preview with --dry-run)
+design-hub github-setup --repo "<owner>/my-hub" --team
+
+# Upgrade framework-managed docs (AGENTS.md, PR template, skills/, etc.) after bumping the tag
 design-hub sync
 ```
 

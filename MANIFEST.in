@@ -8,4 +8,5 @@ include .hub/schema.json
 include .hub/project.schema.json
 include .hub/templates/*.md
 include .hub/templates/project.yaml
+include .github/PULL_REQUEST_TEMPLATE.md
 include skills/*.md

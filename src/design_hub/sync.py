@@ -17,7 +17,15 @@ from design_hub.init_hub import (
 )
 
 NEVER_TOUCH_PREFIXES = ("design/",)
-NEVER_TOUCH_FILES = frozenset({"INDEX.md", ".hub/graph.json", ".hub/counters.json"})
+NEVER_TOUCH_FILES = frozenset(
+    {
+        "INDEX.md",
+        ".hub/graph.json",
+        ".hub/counters.json",
+        ".hub/project.yaml",
+        ".github/CODEOWNERS",
+    }
+)
 
 
 def _load_existing_meta(root: Path) -> dict[str, Any]:
@@ -76,7 +84,7 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
     root_default = default_root if default_root is not None else Path.cwd()
     parser = argparse.ArgumentParser(
         description="Update framework-managed docs (AGENTS.md, CLAUDE.md, CONTRIBUTING.md, "
-        ".markdownlint.json, skills/*.md) to match the installed design-hub package."
+        ".markdownlint.json, .github/PULL_REQUEST_TEMPLATE.md, skills/*.md) to match the installed design-hub package."
     )
     parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
     parser.add_argument("--check", action="store_true", help="Exit non-zero if any managed file is out of sync.")

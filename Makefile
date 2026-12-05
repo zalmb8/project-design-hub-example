@@ -2,7 +2,7 @@
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 # Markdown linted by `make lint`; the same globs as the markdownlint step in .github/workflows/validate.yml.
-MD_GLOBS := "*.md" "design/**/*.md" "examples/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md"
+MD_GLOBS := "*.md" "design/**/*.md" "examples/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md" ".github/PULL_REQUEST_TEMPLATE.md"
 
 .DEFAULT_GOAL := help
 
@@ -54,7 +54,7 @@ test: ## Run all eight test suites
 # MD047 (file ends with one newline) over the same files CI lints.
 define LINT_FALLBACK
 import glob, sys
-globs = ["*.md", "design/**/*.md", "examples/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md"]
+globs = ["*.md", "design/**/*.md", "examples/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]
 files = sorted({f for g in globs for f in glob.glob(g, recursive=True)})
 problems = []
 for name in files:

@@ -1,0 +1,10 @@
+# Framework governance and engine paths.
+# Changes to these files require review from the framework maintainer.
+/.hub/ @zalmb8
+/src/ @zalmb8
+/scripts/ @zalmb8
+/.github/ @zalmb8
+/AGENTS.md @zalmb8
+/CLAUDE.md @zalmb8
+/CONTRIBUTING.md @zalmb8
+/skills/ @zalmb8
