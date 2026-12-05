@@ -282,6 +282,68 @@ def main():
             f"errs={errs} warns={warns}",
         )
 
+        # Retired child STR/VER with repo dropped from parent EPC emits 0 warnings
+        retired_child_entities = [
+            ent("SYS-001", "approved"),
+            rev_ok(900, "SYS-001", "context"),
+            ent("CMP-001", "approved", {"parent": ["SYS-001"]}, repos=["billing-api"]),
+            rev_ok(901, "CMP-001", "logical"),
+            ent("EPC-001", "ready", {"implements": ["CMP-001"]}, repos=["billing-api"]),
+            rev_ok(902, "EPC-001", "execution"),
+            ent("STR-001", "deprecated", {"parent": ["EPC-001"], "implements": ["CMP-001"]}, repos=["web-app"]),
+            ent("VER-001", "deprecated", {"parent": ["EPC-001"]}, repos=["web-app"]),
+        ]
+        build_hub(tmp, retired_child_entities, project_yaml=VALID_PROJECT_YAML)
+        errs, warns, _ = validate(tmp)
+        case(
+            "retired child STR/VER with dropped repo produces 0 warnings",
+            not errs and not warns,
+            f"errs={errs} warns={warns}",
+        )
+
+        # Retired parent EPC with draft child STR naming another repo emits no child_repos_within_epic warning
+        retired_epc_entities = [
+            ent("SYS-001", "approved"),
+            rev_ok(900, "SYS-001", "context"),
+            ent("CMP-001", "approved", {"parent": ["SYS-001"]}, repos=["billing-api"]),
+            rev_ok(901, "CMP-001", "logical"),
+            ent("EPC-001", "deprecated", {"implements": ["CMP-001"]}, repos=["billing-api"]),
+            ent("STR-001", "draft", {"parent": ["EPC-001"], "implements": ["CMP-001"]}, repos=["web-app"]),
+        ]
+        build_hub(tmp, retired_epc_entities, project_yaml=VALID_PROJECT_YAML)
+        errs, warns, _ = validate(tmp)
+        case(
+            "retired parent EPC exempts child_repos_within_epic warning",
+            not errs and not any("not listed on parent" in w for w in warns),
+            f"errs={errs} warns={warns}",
+        )
+
+        # Partial declaration: EPC omits repos while child STR/VER declares repos -> 0 warnings
+        build_hub(
+            tmp,
+            base_entities(str_extra={"repos": ["web-app"]}, ver_extra={"repos": ["billing-api"]}),
+            project_yaml=VALID_PROJECT_YAML,
+        )
+        errs, warns, _ = validate(tmp)
+        case(
+            "EPC omitting repos while child STR/VER declare repos produces 0 warnings",
+            not errs and not warns,
+            f"errs={errs} warns={warns}",
+        )
+
+        # Partial declaration: EPC declares repos while child STR/VER omit repos -> 0 warnings
+        build_hub(
+            tmp,
+            base_entities(epc_extra={"repos": ["billing-api"]}),
+            project_yaml=VALID_PROJECT_YAML,
+        )
+        errs, warns, _ = validate(tmp)
+        case(
+            "EPC declaring repos while child STR/VER omit repos produces 0 warnings",
+            not errs and not warns,
+            f"errs={errs} warns={warns}",
+        )
+
         # 10. Invalid .hub/project.yaml cases
         invalid_projects = [
             (
@@ -302,6 +364,26 @@ def main():
             (
                 "url containing whitespace",
                 'repos:\n  billing-api:\n    url: "https://github.com/org/my repo"\n',
+                "billing-api.url",
+            ),
+            (
+                "placeholder url (TODO)",
+                'repos:\n  billing-api:\n    url: "TODO"\n',
+                "billing-api.url",
+            ),
+            (
+                "non-URL string (not-a-url)",
+                'repos:\n  billing-api:\n    url: "not-a-url"\n',
+                "billing-api.url",
+            ),
+            (
+                "incomplete scheme url",
+                'repos:\n  billing-api:\n    url: "https://"\n',
+                "billing-api.url",
+            ),
+            (
+                "incomplete SCP SSH url",
+                'repos:\n  billing-api:\n    url: "git@github.com:"\n',
                 "billing-api.url",
             ),
             (
@@ -381,12 +463,72 @@ def main():
             proc_idx.stderr,
         )
 
+        # build_index.py exits 1 cleanly when project.yaml omits repos or has invalid repo entry
+        build_hub(tmp, base_entities(), project_yaml='project: "Billing"\n')
+        proc_idx = run_cmd(BUILD_INDEX_CMD, tmp)
+        case(
+            "build_index.py exits 1 when project.yaml omits repos",
+            proc_idx.returncode == 1 and "'repos' must be a mapping" in proc_idx.stderr,
+            proc_idx.stderr,
+        )
+
+        build_hub(tmp, base_entities(), project_yaml='repos:\n  billing-api: "https://github.com/org/a"\n')
+        proc_idx = run_cmd(BUILD_INDEX_CMD, tmp)
+        case(
+            "build_index.py exits 1 when repo entry is not a mapping",
+            proc_idx.returncode == 1 and "must be a string-keyed mapping" in proc_idx.stderr,
+            proc_idx.stderr,
+        )
+
+        # build_index.py exits 1 cleanly without traceback on unquoted YAML date in project.yaml
+        build_hub(
+            tmp,
+            base_entities(),
+            project_yaml='repos:\n  billing-api:\n    url: "https://github.com/org/a"\n    default_branch: 2026-12-04\n',
+        )
+        proc_idx = run_cmd(BUILD_INDEX_CMD, tmp)
+        case(
+            "build_index.py exits 1 cleanly on unquoted YAML date in project.yaml",
+            proc_idx.returncode == 1
+            and "ERROR:" in proc_idx.stderr
+            and "Traceback" not in proc_idx.stderr,
+            proc_idx.stderr,
+        )
+
         # 11. Frontmatter schema rejects empty repos and repos on disallowed types via validate.py
         build_hub(tmp, base_entities(cmp_extra={"repos": []}), project_yaml=VALID_PROJECT_YAML)
         errs, _, _ = validate(tmp)
         case(
             "validate.py rejects empty repos array on CMP without unevaluatedProperties echo",
             len(errs) == 1 and "[repos]" in errs[0] and "non-empty" in errs[0],
+            f"errs={errs}",
+        )
+
+        # Valid repos + invalid status on CMP reports only [status], no misleading repos unexpected echo
+        bad_status_entities = [
+            ent("SYS-001", "approved"),
+            rev_ok(900, "SYS-001", "context"),
+            ent("CMP-001", "bogus", {"parent": ["SYS-001"]}, repos=["billing-api"]),
+        ]
+        build_hub(tmp, bad_status_entities, project_yaml=VALID_PROJECT_YAML)
+        errs, _, _ = validate(tmp)
+        case(
+            "validate.py suppresses spurious unevaluatedProperties echo for valid repos on invalid CMP",
+            len(errs) == 1 and "[status]" in errs[0] and "repos" not in errs[0],
+            f"errs={errs}",
+        )
+
+        # Valid repos + invalid status + real unknown property still reports the unknown property
+        bad_status_and_unknown = [
+            ent("SYS-001", "approved"),
+            rev_ok(900, "SYS-001", "context"),
+            ent("CMP-001", "bogus", {"parent": ["SYS-001"]}, repos=["billing-api"], priority="high"),
+        ]
+        build_hub(tmp, bad_status_and_unknown, project_yaml=VALID_PROJECT_YAML)
+        errs, _, _ = validate(tmp)
+        case(
+            "validate.py still reports real unknown property alongside valid repos and invalid status",
+            len(errs) == 2 and any("[status]" in e for e in errs) and any("priority" in e for e in errs),
             f"errs={errs}",
         )
 

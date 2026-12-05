@@ -27,10 +27,10 @@
           "additionalProperties": false,
           "properties": {
             "url": {
-              "description": "Git remote URL (HTTPS or SSH) of the implementation repository.",
+              "description": "Git remote URL (scheme-based URL such as https:// or ssh://, or SCP-style SSH remote such as git@host:org/repo.git).",
               "type": "string",
               "minLength": 1,
-              "pattern": "^\\S+$"
+              "pattern": "^([a-zA-Z][a-zA-Z0-9+.-]*://\\S+|[^\\s:@/]+@[^\\s:@/]+:\\S+)$"
             },
             "default_branch": {
               "description": "Default branch name of the repository (e.g. main).",

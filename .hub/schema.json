@@ -2642,7 +2642,7 @@
         "description": "Every repo alias in an entity's repos frontmatter must be declared under repos in .hub/project.yaml."
       },
       "child_repos_within_epic": {
-        "description": "When both an epic and a child story or verification declare repos, every repo on the child should also be listed on the parent epic.",
+        "description": "When both an active epic and an active child story or verification declare repos, every repo on the child should also be listed on the parent epic. Inactive (retired) epics and children are exempt.",
         "severity": "warning"
       }
     }

@@ -268,7 +268,7 @@ schema = {
       "repos_must_be_declared": {
         "description": "Every repo alias in an entity's repos frontmatter must be declared under repos in .hub/project.yaml."},
       "child_repos_within_epic": {
-        "description": "When both an epic and a child story or verification declare repos, every repo on the child should also be listed on the parent epic.",
+        "description": "When both an active epic and an active child story or verification declare repos, every repo on the child should also be listed on the parent epic. Inactive (retired) epics and children are exempt.",
         "severity": "warning"}},
   },
 }
@@ -295,8 +295,9 @@ project_schema = {
           "additionalProperties": False,
           "properties": {
             "url": {
-              "description": "Git remote URL (HTTPS or SSH) of the implementation repository.",
-              "type": "string", "minLength": 1, "pattern": "^\\S+$"},
+              "description": "Git remote URL (scheme-based URL such as https:// or ssh://, or SCP-style SSH remote such as git@host:org/repo.git).",
+              "type": "string", "minLength": 1,
+              "pattern": "^([a-zA-Z][a-zA-Z0-9+.-]*://\\S+|[^\\s:@/]+@[^\\s:@/]+:\\S+)$"},
             "default_branch": {
               "description": "Default branch name of the repository (e.g. main).",
               "type": "string", "minLength": 1, "pattern": "^\\S+$"},

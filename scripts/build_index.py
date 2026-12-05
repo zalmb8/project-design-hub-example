@@ -161,13 +161,21 @@ def build_project_metadata(root: Path) -> dict[str, Any]:
     if data is None:
         return {}
     meta: dict[str, Any] = {}
-    if isinstance(data.get("project"), str):
+    if "project" in data:
+        if not isinstance(data["project"], str):
+            raise TypeError(".hub/project.yaml: 'project' must be a string")
         meta["project"] = data["project"]
     repos = data.get("repos")
-    if isinstance(repos, dict):
-        if not all(isinstance(k, str) for k in repos):
-            raise ValueError(".hub/project.yaml: repo aliases must be strings")
-        meta["repos"] = {k: dict(v) if isinstance(v, dict) else v for k, v in sorted(repos.items())}
+    if not isinstance(repos, dict):
+        raise TypeError(".hub/project.yaml: 'repos' must be a mapping")
+    if not all(isinstance(k, str) for k in repos):
+        raise ValueError(".hub/project.yaml: repo aliases must be strings")
+    cleaned_repos: dict[str, dict[str, Any]] = {}
+    for alias, entry in sorted(repos.items()):
+        if not isinstance(entry, dict) or not all(isinstance(k, str) for k in entry):
+            raise ValueError(f".hub/project.yaml: repo '{alias}' must be a string-keyed mapping")
+        cleaned_repos[alias] = dict(entry)
+    meta["repos"] = cleaned_repos
     return meta
 
 
@@ -250,12 +258,11 @@ def main(argv: list[str] | None = None) -> int:
         project_meta = build_project_metadata(root)
         nodes = build_graph(root, schema)
         index_text = render_index_md(nodes, schema)
-    except (ValueError, KeyError, OSError) as exc:
+        graph_doc: dict[str, Any] = {**project_meta, "entities": nodes}
+        graph_text = json.dumps(graph_doc, indent=2, ensure_ascii=False) + "\n"
+    except (ValueError, KeyError, OSError, TypeError) as exc:
         print(f"ERROR: {exc}. Run 'make validate' first.", file=sys.stderr)
         return 1
-
-    graph_doc: dict[str, Any] = {**project_meta, "entities": nodes}
-    graph_text = json.dumps(graph_doc, indent=2, ensure_ascii=False) + "\n"
 
     if args.check:
         stale = [str(p.relative_to(root)) for p, text in ((graph_path, graph_text), (index_path, index_text))

@@ -281,6 +281,7 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
     rules = enabled_rules(schema)
     types = xhub.get("types", {})
     status_sets = xhub.get("status_sets", {})
+    entity_defs = schema.get("$defs", {}).get("entity", {})
     validator = Draft202012Validator(schema)
 
     errors: list[str] = []
@@ -323,14 +324,20 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
         date_err = updated_error(data.get("updated"))
         schema_errs = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
         failed_fields = {e.path[0] for e in schema_errs if e.path}
+        prefix = entity_id.split("-")[0] if isinstance(entity_id, str) else ""
+        known_type_fields = set(entity_defs.get(prefix, {}).get("properties", ()))
+        has_other_schema_err = any(err_item.validator != "unevaluatedProperties" for err_item in schema_errs)
         for e in schema_errs:
             if date_err and list(e.path) == ["updated"]:
                 continue  # the date check below says the same thing more precisely
             if e.validator == "unevaluatedProperties":
-                # A type-only field (spec, verdict, repos) with a bad value also shows up as "unexpected";
-                # drop that echo when every field it names already has its own error.
+                # When an entity's $defs/entity/<TYPE> branch fails on another field (or on a type-only
+                # field itself), Draft 2020-12 drops annotations from the failing branch so valid
+                # type-only fields (spec, verdict, repos) also show up as "unexpected". Drop that echo
+                # when every named field already failed or is declared on this entity type's schema.
                 names = re.findall(r"'([^']*)'", e.message.partition("(")[2])
-                if names and all(n in failed_fields for n in names):
+                allowed_echo = failed_fields | (known_type_fields if has_other_schema_err else set())
+                if names and all(n in allowed_echo for n in names):
                     continue
             loc = ".".join(str(p) for p in e.path) or "<root>"
             file_errors.append(f"{rel} [{loc}]: {e.message}")
@@ -577,9 +584,14 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
                         )
 
         rule = rules.get("child_repos_within_epic")
-        if rule and data["type"] in ("str", "ver") and "repos" in data:
+        if rule and data["type"] in ("str", "ver") and "repos" in data and not is_inactive(src_id):
             for epc_id in targets(src_id, "parent"):
-                if epc_id in entities and entities[epc_id]["type"] == "epc" and "repos" in entities[epc_id]:
+                if (
+                    epc_id in entities
+                    and entities[epc_id]["type"] == "epc"
+                    and "repos" in entities[epc_id]
+                    and not is_inactive(epc_id)
+                ):
                     epc_repos = set(entities[epc_id]["repos"])
                     extra = [
                         r for r in data["repos"]
