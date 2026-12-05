@@ -20,8 +20,8 @@ Follow `AGENTS.md` Section 3—do not scan the whole repository.
 3. Load `design/00-foundations/glossary.md` and any `active` `NFR` files linked via `governed_by` (plus any repo-wide `NFR`s relevant to the target's domain).
 4. Load higher-altitude constraints:
    - **If `context` (`SYS`, `ACT`, `EXT`, `FLW`):** Load `design/01-context/system-context.md` and `conceptual-domain.md`.
-   - **If `logical` (`CMP`, `CTR`, `DOM`):** Load the target's `parent`, linked `CTR`/`DOM`/`EXT` files, and any `accepted` `ADR`s in `governed_by`.
-   - **If `execution` (`EPC`, `STR`, `VER`):** Load the parent `EPC`, all `implements` targets (`CMP`, `CTR`, `DOM`), `governed_by` (`NFR`, `ADR`), and `verified_by` (`VER`).
+   - **If `logical` (`CMP`, `CTR`, `DOM`):** Load the target's `parent`, linked `CTR`/`DOM`/`EXT` files, any `accepted` `ADR`s in `governed_by`, and `.hub/project.yaml` (if present) when reviewing a `CMP`.
+   - **If `execution` (`EPC`, `STR`, `VER`):** Load the parent `EPC`, all `implements` targets (`CMP`, `CTR`, `DOM`), `governed_by` (`NFR`, `ADR`), `verified_by` (`VER`), and `.hub/project.yaml` (if present).
 5. Check `INDEX.md` reverse links (`affected_by`) for any prior `REV`, open `QST`, or `RFC` targeting this entity.
 
 ## Step 2: Evaluate Against the Altitude Rubric
@@ -43,11 +43,12 @@ Follow `AGENTS.md` Section 3—do not scan the whole repository.
 - Every `CTR` defines request/response schemas, auth, error codes, retryability, and versioning.
 - Every `DOM` pairs logical attributes and business invariants with a complete Mermaid state machine and transition guard conditions.
 - Failure modes and retry/fallback policies are explicit on every `CMP`.
+- When `.hub/project.yaml` exists, verify `CMP` declares the right `repos` aliases.
 
 ### Ground Level Execution (`EPC`, `STR`, `VER`)
-- **AI-executability:** A coding agent can implement the `STR` without guessing file paths, contract mappings, or error codes.
+- **AI-executability:** A coding agent can implement the `STR` without guessing file paths, contract mappings, or error codes. In multi-repo hubs (`.hub/project.yaml`), verify `repos` aliases are declared and consistent with the parent `EPC`, and **Target Files / Modules** use `<repo-alias>:path/to/file`.
 - **Atomic scope:** `STR` is tightly scoped (ideally 1–3 files/modules) with explicit In Scope / Out of Scope lists.
-- **Deterministic verification:** `STR` links to a `VER` harness (or exact test commands) and lists concrete edge cases.
+- **Deterministic verification:** `STR` links to a `VER` harness (or exact test commands), lists concrete edge cases, and (in multi-repo hubs) specifies which repo runs each verification command.
 
 ## Step 3: Determine Verdict & Lifecycle Status
 - **`verdict: approved`** — Zero blockers; minor suggestions only. Set `status: resolved`.

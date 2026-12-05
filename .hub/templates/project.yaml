@@ -1,0 +1,19 @@
+# Optional hub-level repository registry.
+# Copy this file to .hub/project.yaml to connect this design hub to one or more
+# external implementation repositories.
+#
+# Repo aliases must match ^[a-z0-9][a-z0-9-]*$ (lowercase alphanumeric + hyphens).
+# Each repo requires `url`; `default_branch` and `description` are optional.
+# Entities (CMP, EPC, STR, VER) reference aliases via `repos: [<alias>]` and
+# repo-qualified paths via `<alias>:path/to/file`.
+
+project: "Project Name"
+repos:
+  service-repo:
+    url: "https://github.com/org/service-repo"
+    default_branch: "main"
+    description: "Primary backend service repository"
+  # web-app:
+  #   url: "https://github.com/org/web-app"
+  #   default_branch: "main"
+  #   description: "Customer-facing web application"

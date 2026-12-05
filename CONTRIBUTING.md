@@ -33,6 +33,17 @@ Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre
 
 ---
 
+## Connecting External Code Repositories
+
+A design hub can live in its own repository separate from the code repository (or repositories) it governs—no monorepo is required:
+
+1. **Declare repos in `.hub/project.yaml`:** Copy `.hub/templates/project.yaml` to `.hub/project.yaml` and register each implementation repo under `repos:` with a lowercase-hyphenated alias (`^[a-z0-9][a-z0-9-]*$`), a required `url`, and optional `default_branch` and `description`. Leave `.hub/project.yaml` absent for hubs that do not need repo linking.
+2. **Tag entities with `repos:`:** Add optional `repos: [<alias>, ...]` frontmatter to `CMP`, `EPC`, `STR`, and `VER` entities to map design and execution work to the repo(s) it touches.
+3. **Qualify paths and test commands:** In multi-repo hubs, write `STR` **Target Files / Modules** as `<repo-alias>:path/to/file` (e.g., `billing-api:src/invoices/handler.py`) and state which repo runs each command in `VER` **Harness & Execution Command**. In single-repo hubs, omit `repos:` and use plain relative paths (`src/...`).
+4. **Validation & graph output:** `scripts/validate.py` validates `.hub/project.yaml` against `.hub/project.schema.json`, requires every `repos:` alias on an entity to be declared in `.hub/project.yaml` (`repos_must_be_declared`), and warns if a child `STR`/`VER` declares a repo not listed on its parent `EPC` (`child_repos_within_epic`). `scripts/build_index.py` surfaces entity `repos` and top-level `project`/`repos` metadata in `.hub/graph.json` whenever `.hub/project.yaml` is present.
+
+---
+
 ## Advisory Review Loop (`REV`)
 
 Every design tier (`context`, `logical`, `execution`) should pass an advisory review before moving to `approved` or `ready`:
@@ -124,7 +135,7 @@ IDs are allocated sequentially, so two branches created at the same time can bot
 
 Before opening a PR that modifies `design/` or `examples/billing-mvp/`:
 
-- [ ] `make check` passes (schema freshness, validation, index freshness, Markdown lint, and all six test suites, covering both root `design/` and `examples/billing-mvp/`). CI runs the same command.
+- [ ] `make check` passes (schema freshness, validation, index freshness, Markdown lint, and all seven test suites, covering both root `design/` and `examples/billing-mvp/`). CI runs the same command.
 - [ ] `make check-diff` passes, or the PR carries the `allow-approved-edit` label with a reason.
 - [ ] `INDEX.md` and `.hub/graph.json` are up to date (`make index`; `make new` and `make renumber` refresh them automatically; for `examples/billing-mvp/`, run `python3 scripts/build_index.py --root examples/billing-mvp --schema .hub/schema.json`).
 - [ ] Any `approved` or `ready` entity has no open `changes_requested` or `blocked` `REV` pointing to it, and ideally a `resolved` `REV` with `verdict: approved` (`make validate-strict`).
