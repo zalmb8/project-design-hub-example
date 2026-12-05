@@ -2,7 +2,7 @@
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 # Markdown linted by `make lint`; the same globs as the markdownlint step in .github/workflows/validate.yml.
-MD_GLOBS := "*.md" "design/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md"
+MD_GLOBS := "*.md" "design/**/*.md" "examples/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md"
 
 .DEFAULT_GOAL := help
 
@@ -52,7 +52,7 @@ test: ## Run all six test suites
 # MD047 (file ends with one newline) over the same files CI lints.
 define LINT_FALLBACK
 import glob, sys
-globs = ["*.md", "design/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md"]
+globs = ["*.md", "design/**/*.md", "examples/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md"]
 files = sorted({f for g in globs for f in glob.glob(g, recursive=True)})
 problems = []
 for name in files:
@@ -82,6 +82,8 @@ check: ## Run everything CI runs: schema, validate, index freshness, lint, tests
 	$(PYTHON) scripts/gen_schema.py --check
 	$(PYTHON) scripts/validate.py
 	$(PYTHON) scripts/build_index.py --check
+	$(PYTHON) scripts/validate.py --root examples/billing-mvp --schema .hub/schema.json
+	$(PYTHON) scripts/build_index.py --check --root examples/billing-mvp --schema .hub/schema.json
 	$(MAKE) lint
 	$(MAKE) test
 

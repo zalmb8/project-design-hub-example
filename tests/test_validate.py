@@ -470,6 +470,34 @@ def main():
             total += 1
             passed += check(name, ok, (proc.stdout + proc.stderr).strip())
 
+        # --schema PATH: validate a hub that has no local .hub/schema.json.
+        build(tmp, BASE + [ACT_DRAFT])
+        (tmp / ".hub" / "schema.json").unlink()
+        ext_schema = ROOT / ".hub" / "schema.json"
+        api_errs, api_warns, api_ents = validate(tmp, schema_path=ext_schema)
+        total += 1
+        passed += check("validate() accepts external schema_path",
+                        api_errs == [] and api_warns == [] and "ACT-001" in api_ents,
+                        f"errs={api_errs} warns={api_warns}")
+        no_schema = subprocess.run(cli, check=False, capture_output=True, text=True)
+        with_schema = subprocess.run(cli + ["--schema", str(ext_schema)], check=False, capture_output=True, text=True)
+        with_schema_strict = subprocess.run(
+            cli + ["--schema", str(ext_schema), "--strict"], check=False, capture_output=True, text=True)
+        bad_schema = subprocess.run(
+            cli + ["--schema", str(tmp / "missing.json")], check=False, capture_output=True, text=True)
+        for name, ok, proc in [
+            ("CLI: missing default schema exits 1",
+             no_schema.returncode == 1 and "Schema not found" in no_schema.stderr, no_schema),
+            ("CLI: --schema validates hub without local schema",
+             with_schema.returncode == 0 and f"schema + {len(RULES)} cross-file rules" in with_schema.stdout,
+             with_schema),
+            ("CLI: --schema works with --strict", with_schema_strict.returncode == 0, with_schema_strict),
+            ("CLI: missing --schema path exits 1",
+             bad_schema.returncode == 1 and "Schema not found" in bad_schema.stderr, bad_schema),
+        ]:
+            total += 1
+            passed += check(name, ok, (proc.stdout + proc.stderr).strip())
+
         # build_index.py: reverse links, then --check before and after a change.
         total += 1
         cmp = ent("CMP-001", "draft", {"parent": ["SYS-001"]})

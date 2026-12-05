@@ -187,9 +187,13 @@ with tempfile.TemporaryDirectory() as d:
     check("next_id works cleanly when .hub/counters.json does not exist yet",
           next_id(tmp / "design", "CMP") == "CMP-004", next_id(tmp / "design", "CMP"))
     repo_counters = json.loads((ROOT / ".hub/counters.json").read_text(encoding="utf-8"))
-    check("repo .hub/counters.json covers every non-singleton entity in design/",
-          repo_counters.get("CMP", 0) >= 1 and repo_counters.get("REV", 0) >= 3 and "SYS" not in repo_counters,
+    check("root .hub/counters.json is a clean empty object",
+          repo_counters == {},
           str(repo_counters))
+    example_counters = json.loads((ROOT / "examples/billing-mvp/.hub/counters.json").read_text(encoding="utf-8"))
+    check("examples/billing-mvp/.hub/counters.json covers every non-singleton entity",
+          example_counters.get("CMP", 0) >= 1 and example_counters.get("REV", 0) >= 3 and "SYS" not in example_counters,
+          str(example_counters))
 
     # --- --altitude and altitude derived from --target ---
     fresh_hub(tmp)

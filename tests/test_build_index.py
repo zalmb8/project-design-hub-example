@@ -248,8 +248,28 @@ def cases(tmp):
          new_entity.returncode == 1 and "INDEX.md" in new_entity.stderr and "graph.json" in new_entity.stderr,
          new_entity.stderr.strip())
 
-    # The committed repo index is current.
+    # --schema PATH: index a hub that has no local .hub/schema.json (or .hub/ directory yet).
+    build(tmp, [sys_, ent("CMP-001", {"parent": ["SYS-001"]})])
+    shutil.rmtree(tmp / ".hub")
+    ext_schema = ROOT / ".hub" / "schema.json"
+    g_ext = build_graph(tmp, schema_path=ext_schema)
+    case("build_graph() accepts external schema_path", "CMP-001" in g_ext and "SYS-001" in g_ext, str(list(g_ext)))
+    no_schema = run(tmp)
+    gen_ext = run(tmp, "--schema", str(ext_schema))
+    fresh_ext = run(tmp, "--check", "--schema", str(ext_schema))
+    bad_schema = run(tmp, "--schema", str(tmp / "missing.json"))
+    case("--schema omitted fails when local schema is missing", no_schema.returncode == 1, no_schema.stderr.strip())
+    case("--schema generates INDEX.md and .hub/graph.json without local schema",
+         gen_ext.returncode == 0 and (tmp / "INDEX.md").exists() and (tmp / ".hub" / "graph.json").exists(),
+         gen_ext.stderr.strip())
+    case("--check with --schema passes when up to date", fresh_ext.returncode == 0, fresh_ext.stderr.strip())
+    case("missing --schema path exits 1", bad_schema.returncode == 1, bad_schema.stderr.strip())
+
+    # The committed repo and example indexes are current.
     case("repo INDEX.md and graph.json are current", main_quiet(["--check"]) == 0)
+    case("examples/billing-mvp INDEX.md and graph.json are current",
+         main_quiet(["--check", "--root", str(ROOT / "examples" / "billing-mvp"),
+                     "--schema", str(ROOT / ".hub" / "schema.json")]) == 0)
     return results
 
 

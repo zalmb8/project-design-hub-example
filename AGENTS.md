@@ -16,7 +16,7 @@ Design documents are organized top-down by altitude. Higher altitudes constrain 
 | `design/03-execution/` | `execution` | `epc`, `str`, `ver` | Ground level: epics, AI-executable story specs, deterministic verification harnesses. |
 | `design/governance/` | *(any)* | `qst`, `spk`, `rfc`, `adr`, `asm`, `rev` | Cross-cutting questions, research spikes, proposals, decisions, assumptions, and advisory reviews. |
 
-*Note: `glossary.md` and `conceptual-domain.md` are prose anchors with no ID or frontmatter. `SYS-001` (`design/01-context/system-context.md`) is a singleton. "Design entity" below means `NFR`, `SYS`, `ACT`, `EXT`, `FLW`, `CMP`, `CTR`, `DOM`, `EPC`, `STR`, or `VER`.*
+*Note: `glossary.md` and `conceptual-domain.md` are prose anchors with no ID or frontmatter. `SYS-001` (`design/01-context/system-context.md`) is a singleton. Root `design/` is the clean project hub skeleton; the complete worked Billing MVP reference lives under `examples/billing-mvp/`. "Design entity" below means `NFR`, `SYS`, `ACT`, `EXT`, `FLW`, `CMP`, `CTR`, `DOM`, `EPC`, `STR`, or `VER`.*
 
 ---
 

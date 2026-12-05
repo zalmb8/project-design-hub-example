@@ -5,7 +5,7 @@ Every key in x-hub.graph_rules is implemented here; an unknown key is an error a
 key is a warning, so the schema and this script cannot drift apart silently. A rule whose config
 has "severity": "warning" reports warnings; every other rule reports errors.
 
-Usage: python3 scripts/validate.py [--root PATH] [--strict]
+Usage: python3 scripts/validate.py [--root PATH] [--schema PATH] [--strict]
 Exits 1 on any error. Warnings are printed but do not fail the run unless --strict is given.
 """
 
@@ -152,8 +152,9 @@ def iter_link_targets(links: dict[str, Any] | None) -> list[tuple[str, str]]:
     return pairs
 
 
-def load_schema(root: Path) -> dict[str, Any]:
-    return json.loads((root / ".hub" / "schema.json").read_text(encoding="utf-8"))
+def load_schema(root: Path, schema_path: Path | None = None) -> dict[str, Any]:
+    path = schema_path if schema_path is not None else root / ".hub" / "schema.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def enabled_rules(schema: dict[str, Any]) -> dict[str, Any]:
@@ -205,9 +206,9 @@ def spec_problem(path: Path, spec: str, extensions: list[str], top_level_keys: d
     return None
 
 
-def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
+def validate(root: Path, schema_path: Path | None = None) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
     """Return (errors, warnings, valid entities by ID) for the hub at root."""
-    schema = load_schema(root)
+    schema = load_schema(root, schema_path)
     xhub = schema.get("x-hub", {})
     rules = enabled_rules(schema)
     types = xhub.get("types", {})
@@ -496,14 +497,17 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate design/ against .hub/schema.json.")
     parser.add_argument("--root", type=Path, default=ROOT, help="Hub root (default: this repo).")
+    parser.add_argument("--schema", type=Path, default=None,
+                        help="Schema JSON path (default: <root>/.hub/schema.json).")
     parser.add_argument("--strict", action="store_true", help="Treat warnings as errors (exit 1 if any).")
     args = parser.parse_args(argv)
 
-    if not (args.root / ".hub" / "schema.json").exists():
-        print(f"ERROR: Schema not found at {args.root / '.hub' / 'schema.json'}", file=sys.stderr)
+    schema_path = args.schema if args.schema is not None else args.root / ".hub" / "schema.json"
+    if not schema_path.exists():
+        print(f"ERROR: Schema not found at {schema_path}", file=sys.stderr)
         return 1
 
-    errors, warnings, entities = validate(args.root)
+    errors, warnings, entities = validate(args.root, schema_path=schema_path)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     if errors:
@@ -515,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Validation failed in --strict mode: {len(warnings)} warning(s) treated as errors.", file=sys.stderr)
         return 1
 
-    rule_count = len(enabled_rules(load_schema(args.root)))
+    rule_count = len(enabled_rules(load_schema(args.root, schema_path)))
     print(f"OK: Validated {len(entities)} entity file(s) "
           f"(schema + {rule_count} cross-file rules, {len(warnings)} warning(s)).")
     return 0
