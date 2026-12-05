@@ -22,6 +22,8 @@ from design_hub.new_entity import CONTROL_CHARS, frontmatter_errors, render_temp
 FRAMEWORK_META_REL = Path(".hub") / "framework.json"
 DEFAULT_FRAMEWORK_REPO = "owner/project-design-hub"
 OWNER_RE = re.compile(r"^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$")
+FRAMEWORK_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+REF_FORBIDDEN_CHARS = frozenset({"'", '"', "\\"})
 
 
 def _default_project_name(target: Path) -> str:
@@ -229,9 +231,7 @@ def init_hub(
 ) -> Path:
     """Scaffold a fresh thin design hub at `target`. Raises ValueError on invalid inputs or collision."""
     target = target.resolve()
-    design_dir = target / "design"
-    if design_dir.exists() and not force:
-        raise ValueError(f"{design_dir} already exists. Pass --force to overwrite.")
+    files = managed_files()
 
     project_name = project if project is not None else _default_project_name(target)
     if "\n" in project_name or "\r" in project_name or not project_name.strip():
@@ -242,10 +242,43 @@ def init_hub(
         raise ValueError(f"--owner must match @handle or @org/team: {owner!r}")
 
     framework_ref = ref if ref is not None else f"v{__version__}"
-    if not framework_repo.strip() or any(c.isspace() for c in framework_repo):
-        raise ValueError(f"--framework-repo must be a valid 'owner/repo' string: {framework_repo!r}")
-    if not framework_ref.strip() or any(c.isspace() for c in framework_ref):
-        raise ValueError(f"--ref must be a non-empty git ref without spaces: {framework_ref!r}")
+    if (
+        not FRAMEWORK_REPO_RE.fullmatch(framework_repo)
+        or ".." in framework_repo.split("/")
+    ):
+        raise ValueError(
+            f"--framework-repo must match 'owner/repo' (letters, digits, '.', '_', '-'): {framework_repo!r}"
+        )
+    if (
+        not framework_ref
+        or any(c.isspace() for c in framework_ref)
+        or CONTROL_CHARS.search(framework_ref)
+        or any(c in REF_FORBIDDEN_CHARS for c in framework_ref)
+    ):
+        raise ValueError(
+            f"--ref must be a non-empty git ref without spaces, quotes, or control characters: {framework_ref!r}"
+        )
+
+    planned_targets = [
+        "design",
+        "INDEX.md",
+        ".hub/counters.json",
+        ".hub/graph.json",
+        FRAMEWORK_META_REL.as_posix(),
+        "Makefile",
+        ".github/workflows/validate.yml",
+        "requirements-hub.txt",
+        ".gitattributes",
+        ".gitignore",
+        *files,
+    ]
+    if not force:
+        existing = [rel for rel in planned_targets if (target / rel).exists()]
+        if existing:
+            raise ValueError(
+                f"Refusing to overwrite existing path(s) in {target}: {', '.join(existing)}. "
+                "Pass --force to overwrite."
+            )
 
     schema = load_schema(None)
     today = datetime.date.today().strftime("%Y-%m-%d")
@@ -292,16 +325,13 @@ def init_hub(
     (hub_dir / "counters.json").write_text("{}\n", encoding="utf-8")
 
     # 4. Managed framework docs + .gitattributes + .gitignore
-    files = managed_files()
     for rel in files:
         dest = target / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(read_asset_bytes(rel))
 
     (target / ".gitattributes").write_bytes(read_asset_bytes(".gitattributes"))
-    gitignore = target / ".gitignore"
-    if not gitignore.exists() or force:
-        gitignore.write_text(".venv/\n__pycache__/\n", encoding="utf-8")
+    (target / ".gitignore").write_text(".venv/\n__pycache__/\n", encoding="utf-8")
 
     # 5. Thin Makefile, CI caller workflow, requirements-hub.txt, and .hub/framework.json
     (target / "Makefile").write_text(_render_makefile(), encoding="utf-8")

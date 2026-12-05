@@ -110,8 +110,8 @@ def changed_files(root: Path, diff_base: str, head: str | None) -> list[tuple[st
 def load_xhub(root: Path, base_commits: list[str]) -> dict[str, Any]:
     """Load x-hub from the base commit's .hub/schema.json so a PR cannot exempt itself.
 
-    Falls back to the working tree's .hub/schema.json, then to the bundled package schema
-    so thin hubs without a local .hub/schema.json still honor exempt_files and contract_specs.
+    If `.hub/schema.json` is absent from all base commits (e.g., a thin hub without a local
+    schema), fall back to the bundled package schema—never the untrusted PR working tree.
     """
     for commit in reversed(base_commits):  # prefer base_tip, then merge-base
         text = show(root, commit, ".hub/schema.json")
@@ -121,7 +121,7 @@ def load_xhub(root: Path, base_commits: list[str]) -> dict[str, Any]:
             except ValueError:
                 continue
     try:
-        return load_schema(root).get("x-hub", {})
+        return load_schema(None).get("x-hub", {})
     except (OSError, ValueError):
         return {}
 

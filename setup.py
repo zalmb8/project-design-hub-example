@@ -48,10 +48,13 @@ class BuildPyWithAssets(_build_py):
 
     def run(self) -> None:
         super().run()
-        self._copy_framework_assets()
+        if not getattr(self, "editable_mode", False):
+            self._copy_framework_assets()
 
     def _copy_framework_assets(self) -> list[str]:
         dest_root = Path(self.build_lib) / "design_hub" / "assets"
+        if dest_root.exists():
+            shutil.rmtree(dest_root)
         copied: list[str] = []
         for rel in _iter_asset_relpaths():
             src = ROOT / rel
@@ -63,6 +66,8 @@ class BuildPyWithAssets(_build_py):
 
     def get_outputs(self, include_bytecode: int = 1) -> list[str]:
         outputs = list(super().get_outputs(include_bytecode=include_bytecode))
+        if getattr(self, "editable_mode", False):
+            return outputs
         dest_root = Path(self.build_lib) / "design_hub" / "assets"
         for rel in _iter_asset_relpaths():
             candidate = str(dest_root / rel)

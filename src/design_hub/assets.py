@@ -34,7 +34,7 @@ def _bundled_assets_root() -> Any | None:
         root = importlib_resources.files("design_hub").joinpath("assets")
     except (ImportError, FileNotFoundError, TypeError):
         return None
-    schema = root.joinpath(".hub", "schema.json")
+    schema = root.joinpath(".hub").joinpath("schema.json")
     return root if schema.is_file() else None
 
 

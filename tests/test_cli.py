@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -112,12 +113,30 @@ def main() -> int:
               cs_ver.returncode == 0 and f"design-hub {__version__}" in cs_ver.stdout,
               cs_ver.stdout + cs_ver.stderr)
 
-    # 2. Reusable workflow YAML validity and required inputs
+    # 1b. Version parity across pyproject.toml, setup.py, and design_hub.__version__
+    pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    setup_text = (ROOT / "setup.py").read_text(encoding="utf-8")
+    pyproject_ver = re.search(r'^version\s*=\s*"([^"]+)"', pyproject_text, re.MULTILINE)
+    setup_ver = re.search(r'^\s*version\s*=\s*"([^"]+)"', setup_text, re.MULTILINE)
+    check(
+        "version parity across pyproject.toml, setup.py, and design_hub.__version__",
+        pyproject_ver is not None
+        and setup_ver is not None
+        and pyproject_ver.group(1) == __version__
+        and setup_ver.group(1) == __version__,
+        f"pyproject={pyproject_ver and pyproject_ver.group(1)!r} "
+        f"setup={setup_ver and setup_ver.group(1)!r} __version__={__version__!r}",
+    )
+
+    # 2. Reusable workflow YAML validity, required inputs, and fail-fast install step
     reusable_path = ROOT / ".github" / "workflows" / "validate-hub.yml"
     reusable = yaml.safe_load(reusable_path.read_text(encoding="utf-8"))
     # PyYAML 1.1 loads bare `on:` as boolean True
     on_block = reusable.get("on", reusable.get(True, {}))
     wc_inputs = on_block.get("workflow_call", {}).get("inputs", {})
+    install_step = next(
+        s for s in reusable["jobs"]["validate"]["steps"] if s.get("name") == "Install design-hub CLI"
+    )
     check(
         "reusable workflow defines required workflow_call inputs",
         {"python-version", "strict", "framework-ref", "allow-approved-edit-label", "run-diff-guard"}.issubset(
@@ -129,6 +148,11 @@ def main() -> int:
         and wc_inputs["allow-approved-edit-label"]["default"] == "allow-approved-edit"
         and wc_inputs["run-diff-guard"]["default"] is True,
         str(wc_inputs),
+    )
+    check(
+        "reusable workflow install step fails fast without GITHUB_REPOSITORY fallback",
+        "GITHUB_REPOSITORY" not in install_step["run"] and "exit 1" in install_step["run"],
+        install_step["run"],
     )
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -239,6 +263,34 @@ def main() -> int:
         forced = run_cli("init", str(hub), "--project", "Acme Commerce", "--owner", "@acme/arch", "--force")
         check("init succeeds on existing design/ with --force", forced.returncode == 0, forced.stdout + forced.stderr)
 
+        # Refuses overwriting non-design target files (e.g. Makefile, AGENTS.md) when design/ does not exist
+        preexisting_dir = Path(tmpdir) / "preexisting-files"
+        preexisting_dir.mkdir()
+        (preexisting_dir / "Makefile").write_text("# custom makefile\n", encoding="utf-8")
+        (preexisting_dir / "AGENTS.md").write_text("# custom agents\n", encoding="utf-8")
+        refused_files = run_cli("init", str(preexisting_dir), "--project", "Collision Test")
+        check(
+            "init refuses to overwrite existing Makefile/AGENTS.md without --force",
+            refused_files.returncode == 1
+            and "Makefile" in refused_files.stderr
+            and "AGENTS.md" in refused_files.stderr
+            and (preexisting_dir / "Makefile").read_text(encoding="utf-8") == "# custom makefile\n"
+            and (preexisting_dir / "AGENTS.md").read_text(encoding="utf-8") == "# custom agents\n",
+            refused_files.stdout + refused_files.stderr,
+        )
+
+        # Input validation for --framework-repo and --ref
+        for bad_repo in ("not-a-repo", "owner/repo;echo", "a/b/c", "../evil", "owner/.."):
+            r = run_cli("init", str(Path(tmpdir) / "bad-repo-hub"), "--framework-repo", bad_repo)
+            check(f"init rejects invalid --framework-repo {bad_repo!r}",
+                  r.returncode == 1 and "--framework-repo" in r.stderr,
+                  r.stdout + r.stderr)
+        for bad_ref in ('v1.0"evil', "v1.0'evil", "v1 0", "v1\n0", "v1\\0"):
+            r = run_cli("init", str(Path(tmpdir) / "bad-ref-hub"), "--ref", bad_ref)
+            check(f"init rejects invalid --ref {bad_ref!r}",
+                  r.returncode == 1 and "--ref" in r.stderr,
+                  r.stdout + r.stderr)
+
         # 4. Validate, validate --strict, index --check, sync --check on fresh thin hub
         v = run_cli("validate", "--root", str(hub))
         vs = run_cli("validate", "--root", str(hub), "--strict")
@@ -331,6 +383,29 @@ def main() -> int:
               cd_override.returncode == 0 and "WARNING:" in cd_override.stdout,
               cd_override.stdout + cd_override.stderr)
 
+        # Self-exemption regression test: PR adding .hub/schema.json to exempt CMP-005 must NOT bypass check-diff
+        evil_schema = json.loads(json.dumps(schema))
+        evil_schema["x-hub"]["exempt_files"].append("design/02-logical/components/CMP-005-order-service.md")
+        pr_schema_path = hub / ".hub" / "schema.json"
+        pr_schema_path.write_text(json.dumps(evil_schema, indent=2) + "\n", encoding="utf-8")
+        cd_untracked = run_cli("check-diff", "--root", str(hub), "--base", "main")
+        check(
+            "check-diff ignores untracked PR .hub/schema.json self-exemption on thin hub",
+            cd_untracked.returncode == 1 and "CMP-005 (status 'approved') was modified in place" in cd_untracked.stdout,
+            cd_untracked.stdout + cd_untracked.stderr,
+        )
+        git(hub, "add", ".hub/schema.json")
+        git(hub, "commit", "-q", "-m", "attempt self-exemption via PR schema")
+        cd_committed = run_cli("check-diff", "--root", str(hub), "--base", "main")
+        check(
+            "check-diff ignores committed PR .hub/schema.json self-exemption on thin hub",
+            cd_committed.returncode == 1 and "CMP-005 (status 'approved') was modified in place" in cd_committed.stdout,
+            cd_committed.stdout + cd_committed.stderr,
+        )
+        pr_schema_path.unlink()
+        git(hub, "add", "-A")
+        git(hub, "commit", "-q", "-m", "remove PR schema")
+
         # 8. `design-hub sync` restores managed files without touching design/ or generated hub state
         protected = ["design", "INDEX.md", ".hub/graph.json", ".hub/counters.json"]
         before_sync = snapshot_paths(hub, protected)
@@ -358,6 +433,73 @@ def main() -> int:
             and run_cli("sync", "--root", str(hub), "--check").returncode == 0
             and after_sync == before_sync,
             sync_apply.stdout + sync_apply.stderr,
+        )
+
+        # 8b. `design-hub sync` edge cases: deleted managed files, missing/malformed framework.json, non-hub root
+        claude_path = hub / "CLAUDE.md"
+        skill_path = hub / "skills" / "advisory-review.md"
+        claude_path.unlink()
+        skill_path.unlink()
+        sync_del_chk = run_cli("sync", "--root", str(hub), "--check")
+        check(
+            "design-hub sync --check flags deleted managed files",
+            sync_del_chk.returncode == 1
+            and "CLAUDE.md" in sync_del_chk.stderr
+            and "skills/advisory-review.md" in sync_del_chk.stderr,
+            sync_del_chk.stdout + sync_del_chk.stderr,
+        )
+        sync_del_fix = run_cli("sync", "--root", str(hub))
+        check(
+            "design-hub sync recreates deleted managed files",
+            sync_del_fix.returncode == 0
+            and claude_path.read_bytes() == read_asset_bytes("CLAUDE.md")
+            and skill_path.read_bytes() == read_asset_bytes("skills/advisory-review.md"),
+            sync_del_fix.stdout + sync_del_fix.stderr,
+        )
+
+        fw_path = hub / ".hub" / "framework.json"
+        fw_path.unlink()
+        sync_missing_fw_chk = run_cli("sync", "--root", str(hub), "--check")
+        check(
+            "design-hub sync --check flags missing .hub/framework.json",
+            sync_missing_fw_chk.returncode == 1 and ".hub/framework.json" in sync_missing_fw_chk.stderr,
+            sync_missing_fw_chk.stdout + sync_missing_fw_chk.stderr,
+        )
+        sync_missing_fw_fix = run_cli("sync", "--root", str(hub))
+        check(
+            "design-hub sync recreates missing .hub/framework.json",
+            sync_missing_fw_fix.returncode == 0 and fw_path.is_file()
+            and run_cli("sync", "--root", str(hub), "--check").returncode == 0,
+            sync_missing_fw_fix.stdout + sync_missing_fw_fix.stderr,
+        )
+
+        for label, bad_fw in (("invalid JSON", "{not valid json"), ("non-object JSON", "[]\n")):
+            fw_path.write_text(bad_fw, encoding="utf-8")
+            bad_chk = run_cli("sync", "--root", str(hub), "--check")
+            bad_apply = run_cli("sync", "--root", str(hub))
+            check(
+                f"design-hub sync refuses malformed .hub/framework.json ({label}) without overwriting",
+                bad_chk.returncode == 1
+                and bad_apply.returncode == 1
+                and ".hub/framework.json" in bad_apply.stderr
+                and fw_path.read_text(encoding="utf-8") == bad_fw,
+                bad_apply.stdout + bad_apply.stderr,
+            )
+        # Restore valid framework.json
+        fw_path.unlink()
+        run_cli("sync", "--root", str(hub))
+
+        non_hub = Path(tmpdir) / "empty-non-hub"
+        non_hub.mkdir()
+        non_hub_chk = run_cli("sync", "--root", str(non_hub), "--check")
+        non_hub_apply = run_cli("sync", "--root", str(non_hub))
+        check(
+            "design-hub sync rejects non-hub root without design/ and writes nothing",
+            non_hub_chk.returncode == 1
+            and non_hub_apply.returncode == 1
+            and "design/" in non_hub_apply.stderr
+            and not any(non_hub.iterdir()),
+            non_hub_apply.stdout + non_hub_apply.stderr,
         )
 
         # 9. Local override precedence: local .hub/templates/component.md overrides bundled template
@@ -390,7 +532,7 @@ def main() -> int:
             n_override.stdout + n_override.stderr,
         )
 
-        # 10. Verify setup.py build hook collects all required bundled assets
+        # 10. Verify setup.py build hook collects all required bundled assets, cleans stale files, and skips editable
         sys.path.insert(0, str(ROOT))
         import setup as setup_mod
 
@@ -409,6 +551,37 @@ def main() -> int:
             "setup.py bundles schema, all templates, managed docs, and skills",
             expected_bundled.issubset(bundled_list),
             f"missing: {sorted(expected_bundled - bundled_list)}",
+        )
+
+        from setuptools import Distribution
+
+        build_lib = Path(tmpdir) / "fake-build-lib"
+        stale_file = build_lib / "design_hub" / "assets" / "skills" / "stale-removed-skill.md"
+        stale_file.parent.mkdir(parents=True, exist_ok=True)
+        stale_file.write_text("# stale\n", encoding="utf-8")
+
+        dist = Distribution({"name": "design-hub", "packages": []})
+        cmd = setup_mod.BuildPyWithAssets(dist)
+        cmd.build_lib = str(build_lib)
+        cmd.editable_mode = False
+        cmd._copy_framework_assets()
+        check(
+            "BuildPyWithAssets removes stale assets before copying fresh ones",
+            not stale_file.exists() and (build_lib / "design_hub" / "assets" / ".hub" / "schema.json").is_file(),
+        )
+
+        editable_lib = Path(tmpdir) / "fake-editable-lib"
+        cmd_ed = setup_mod.BuildPyWithAssets(dist)
+        cmd_ed.build_lib = str(editable_lib)
+        cmd_ed.editable_mode = True
+        cmd_ed.initialize_options()
+        cmd_ed.finalize_options()
+        cmd_ed.build_lib = str(editable_lib)
+        cmd_ed.run()
+        check(
+            "BuildPyWithAssets skips asset copy and outputs in editable_mode",
+            not (editable_lib / "design_hub" / "assets").exists()
+            and not any("design_hub/assets" in o for o in cmd_ed.get_outputs()),
         )
 
     print(f"\n{sum(results)}/{len(results)} as expected")

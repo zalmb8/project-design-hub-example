@@ -71,7 +71,8 @@ jobs:
           elif [ -f requirements-hub.txt ]; then
             pip install -r requirements-hub.txt
           else
-            pip install "design-hub @ git+https://github.com/${GITHUB_REPOSITORY}.git@${FRAMEWORK_REF}"
+            echo "::error::Cannot determine design-hub package source. Pass 'framework-repo' input or commit a requirements-hub.txt pinning design-hub." >&2
+            exit 1
           fi
 
       - name: Validate design hub

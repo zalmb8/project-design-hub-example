@@ -22,13 +22,17 @@ NEVER_TOUCH_FILES = frozenset({"INDEX.md", ".hub/graph.json", ".hub/counters.jso
 
 def _load_existing_meta(root: Path) -> dict[str, Any]:
     path = root / FRAMEWORK_META_REL
-    if not path.is_file():
+    if not path.exists():
         return {}
+    if not path.is_file():
+        raise ValueError(f"{FRAMEWORK_META_REL} exists but is not a regular file.")
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
-        return {}
-    return raw if isinstance(raw, dict) else {}
+    except ValueError as exc:
+        raise ValueError(f"{FRAMEWORK_META_REL} is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise TypeError(f"{FRAMEWORK_META_REL} must contain a JSON object.")
+    return raw
 
 
 def _expected_meta_bytes(root: Path, files: list[str]) -> bytes:
@@ -41,6 +45,9 @@ def _expected_meta_bytes(root: Path, files: list[str]) -> bytes:
 
 def plan_sync(root: Path) -> list[tuple[str, str, bytes]]:
     """Return list of (rel_path, action['create'|'update'], target_bytes) for out-of-sync files."""
+    if not (root / "design").is_dir():
+        raise ValueError(f"No design/ directory found at {root / 'design'}. Refusing to sync a non-hub directory.")
+
     files = managed_files()
     changes: list[tuple[str, str, bytes]] = []
 
@@ -79,7 +86,7 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
     root = args.root.resolve()
     try:
         changes = plan_sync(root)
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, TypeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
