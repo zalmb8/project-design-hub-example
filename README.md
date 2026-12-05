@@ -28,6 +28,8 @@ For a complete end-to-end reference showing all altitudes, an OpenAPI contract, 
 
 ## Quick Start
 
+To work directly inside this framework repository:
+
 ```bash
 # Create .venv and install dependencies (once). Uses the hash-pinned requirements-dev.lock
 # on Python 3.12+ and requirements-dev.txt on older Python.
@@ -82,21 +84,43 @@ Optional: `pip install pre-commit && pre-commit install` runs the schema, valida
 
 This framework is also packaged as an installable Python CLI (`design-hub`) with a reusable GitHub Actions workflow (`.github/workflows/validate-hub.yml`) so individual projects can run ultra-thin design hubs without copying `scripts/`, `.hub/schema.json`, `.hub/project.schema.json`, or `.hub/templates/`.
 
-```bash
-# Install from a pinned git tag
-pip install "design-hub @ git+https://github.com/<owner>/<framework-repo>.git@v0.1.0"
+### Spin Up a New Project Design Hub
 
-# Bootstrap a new thin project design hub
-design-hub init ./my-hub --project "My Project" --owner "@my-org/arch" --framework-repo "<owner>/<framework-repo>" --ref "v0.1.0"
+Copy-paste these steps to go from zero to a governed GitHub design hub repository:
 
-# Configure GitHub ruleset, override label, and auto-delete branches (preview with --dry-run)
-design-hub github-setup --repo "<owner>/my-hub" --team
+1. **(Once on the framework repo, if not already tagged)** Cut and push a release tag:
 
-# Upgrade framework-managed docs (AGENTS.md, PR template, skills/, etc.) after bumping the tag
-design-hub sync
-```
+   ```bash
+   git tag -a v0.1.0 -m "v0.1.0: Initial packaged design-hub framework" && git push origin v0.1.0
+   ```
 
-Independent hubs can optionally add `.hub/project.yaml` to map short repo aliases to external code repositories; `design-hub validate` validates it against the bundled `.hub/project.schema.json` automatically. See [docs/packaging.md](docs/packaging.md) for the full installation, `.hub/project.yaml`, CLI, reusable workflow, and upgrade guide.
+2. **Install the CLI** from the pinned tag:
+
+   ```bash
+   pip install "design-hub @ git+https://github.com/<owner>/<framework-repo>.git@v0.1.0"
+   ```
+
+3. **Bootstrap a thin project design hub:**
+
+   ```bash
+   design-hub init ./my-project-design --project "My Project" --owner "@your-handle" --framework-repo "<owner>/<framework-repo>" --ref "v0.1.0"
+   ```
+
+4. **Initialize Git and create/push the new GitHub repository** (requires an authenticated `gh` CLI):
+
+   ```bash
+   cd ./my-project-design
+   git init && git add -A && git commit -m "Initialize design hub"
+   gh repo create my-project-design --private --source=. --push
+   ```
+
+5. **Apply GitHub governance** in one command (branch ruleset, `allow-approved-edit` label, and auto-delete branches; add `--team` for team reviews or `--dry-run` to preview):
+
+   ```bash
+   design-hub github-setup
+   ```
+
+Independent hubs can optionally add `.hub/project.yaml` to map short repo aliases to external code repositories (`design-hub validate` validates it against the bundled `.hub/project.schema.json` automatically), and run `design-hub sync` after bumping the framework tag to upgrade framework-managed docs (`AGENTS.md`, PR template, `skills/`, etc.). See [docs/packaging.md](docs/packaging.md) for the full installation, `.hub/project.yaml`, CLI, reusable workflow, and upgrade guide.
 
 ## Parallel Branches
 

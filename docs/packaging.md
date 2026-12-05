@@ -8,7 +8,17 @@ Downstream project design hubs stay ultra-thin: they hold only their own `design
 
 ## 1. Install `design-hub`
 
-Install from a pinned git tag (recommended for repeatable upgrades):
+### Prerequisite: Cut a Framework Release Tag (Once)
+
+Before installing from a pinned tag (such as `@v0.1.0`), make sure the framework repository has that annotated tag pushed to GitHub:
+
+```bash
+git tag -a v0.1.0 -m "v0.1.0: Initial packaged design-hub framework" && git push origin v0.1.0
+```
+
+### Install from the Pinned Tag
+
+Install from the pinned git tag (recommended for repeatable upgrades):
 
 ```bash
 pip install "design-hub @ git+https://github.com/<owner>/<framework-repo>.git@v0.1.0"
@@ -30,7 +40,7 @@ Create a fresh, independent design hub repository:
 ```bash
 design-hub init ./my-project-design-hub \
   --project "My Project" \
-  --owner "@my-org/arch" \
+  --owner "@your-handle" \
   --framework-repo "<owner>/<framework-repo>" \
   --ref "v0.1.0"
 ```
@@ -57,11 +67,11 @@ When a thin design hub lives in its own repository separate from implementation 
 project: "My Project"
 repos:
   service-repo:
-    url: "https://github.com/my-org/service-repo"
+    url: "https://github.com/my-user/service-repo"
     default_branch: "main"
     description: "Primary backend service repository"
   web-app:
-    url: "git@github.com:my-org/web-app.git"
+    url: "git@github.com:my-user/web-app.git"
     default_branch: "main"
     description: "Customer-facing web application"
 ```
@@ -74,7 +84,14 @@ repos:
 
 ## 3. Apply GitHub Governance (`design-hub github-setup`)
 
-After pushing the initialized hub to GitHub, apply branch protection, the override label, and repository cleanup settings in one idempotent command (requires an authenticated `gh` CLI; `--dry-run` works offline without `gh`):
+First, initialize Git in the newly scaffolded hub and push it to a new GitHub repository (requires an authenticated `gh` CLI):
+
+```bash
+cd ./my-project-design-hub && git init && git add -A && git commit -m "Initialize design hub"
+gh repo create my-project-design-hub --private --source=. --push
+```
+
+Then apply branch protection, the override label, and repository cleanup settings in one idempotent command (`--dry-run` works offline without `gh`):
 
 ```bash
 # Preview exact ruleset JSON, label, and repo settings (works without gh auth)
@@ -90,7 +107,7 @@ design-hub github-setup
 design-hub github-setup --team
 
 # Target a specific repository explicitly (overrides git remote 'origin')
-design-hub github-setup --repo my-org/my-project-design-hub --team
+design-hub github-setup --repo my-user/my-project-design-hub --team
 ```
 
 Equivalent `Makefile` shortcut inside a thin hub: `make github-setup [REPO=owner/repo] [TEAM=1] [DRY_RUN=1]`.
