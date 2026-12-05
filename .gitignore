@@ -1,3 +1,6 @@
 # Python virtual environment (created per worktree by the Orca setup script)
 .venv/
 __pycache__/
+build/
+dist/
+*.egg-info/

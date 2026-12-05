@@ -40,7 +40,7 @@ validate-strict: ## Validate and treat every warning as an error
 index: ## Regenerate INDEX.md and .hub/graph.json
 	$(PYTHON) scripts/build_index.py
 
-test: ## Run all seven test suites
+test: ## Run all eight test suites
 	$(PYTHON) tests/test_schema.py
 	$(PYTHON) tests/test_templates.py
 	$(PYTHON) tests/test_validate.py
@@ -48,6 +48,7 @@ test: ## Run all seven test suites
 	$(PYTHON) tests/test_build_index.py
 	$(PYTHON) tests/test_check_diff.py
 	$(PYTHON) tests/test_project_repos.py
+	$(PYTHON) tests/test_cli.py
 
 # Fallback when markdownlint-cli2 is not installed: checks only MD009 (trailing spaces) and
 # MD047 (file ends with one newline) over the same files CI lints.

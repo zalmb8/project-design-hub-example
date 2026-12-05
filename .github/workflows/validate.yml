@@ -69,4 +69,4 @@ jobs:
         with:
           version: "0.17.6"
           args: check
-          src: scripts tests
+          src: scripts tests src setup.py
