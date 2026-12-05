@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Generate .hub/schema.json, the JSON Schema for design hub entity frontmatter.
+"""Generate .hub/schema.json and .hub/project.schema.json from a single source of truth.
 
-This file is the source of truth. Edit the tables below, then run:
-    python3 scripts/gen_schema.py           # rewrite .hub/schema.json
-    python3 scripts/gen_schema.py --check   # exit 1 if .hub/schema.json is stale (for CI)
+Edit the tables below, then run:
+    python3 scripts/gen_schema.py           # rewrite .hub/schema.json and .hub/project.schema.json
+    python3 scripts/gen_schema.py --check   # exit 1 if either schema file is stale (for CI)
 """
 import json
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / ".hub" / "schema.json"
+HUB_DIR = Path(__file__).resolve().parent.parent / ".hub"
+OUT = HUB_DIR / "schema.json"
+PROJECT_OUT = HUB_DIR / "project.schema.json"
 
 NUM = "[0-9]{3,}"
 # "deprecated" retires an entity with no replacement; "superseded" retires it in favour of a successor.
@@ -96,6 +98,9 @@ SPEC_EXTENSIONS = [".openapi.yaml",".openapi.yml",".openapi.json",".asyncapi.yam
 # A bare filename (no folder, no "..") ending in one of SPEC_EXTENSIONS.
 SPEC_PATTERN = "^(?!.*\\.\\.)[A-Za-z0-9._-]+\\.(openapi|asyncapi)\\.(ya?ml|json)$"
 REVIEW_VERDICTS = ["approved","changes_requested","blocked"]
+# Repo aliases declared in .hub/project.yaml and referenced by entity frontmatter `repos`.
+REPO_ALIAS_PATTERN = "^[a-z0-9][a-z0-9-]*$"
+REPO_ENTITIES = ["CMP","EPC","STR","VER"]
 
 def id_pattern(prefixes):
     return "^(" + "|".join(prefixes) + ")-" + NUM + "$"
@@ -145,6 +150,11 @@ for p, (tval, name, sset, alt, path) in TYPES.items():
     if p == "CTR":
         ent["properties"]["spec"] = {"description": "Path, relative to this file, of the OpenAPI or AsyncAPI document this contract describes.",
                                      "type": "string", "pattern": SPEC_PATTERN}
+    if p in REPO_ENTITIES:
+        ent["properties"]["repos"] = {
+            "description": "Implementation repository aliases (declared in .hub/project.yaml) that this entity maps to.",
+            "type": "array", "minItems": 1, "uniqueItems": True,
+            "items": {"type": "string", "pattern": REPO_ALIAS_PATTERN}}
     defs["entity"][p] = ent
 
 schema = {
@@ -169,7 +179,7 @@ schema = {
   "unevaluatedProperties": False,
   "$defs": defs,
   "x-hub": {
-    "version": 11,
+    "version": 12,
     "id": {"format": "{prefix}-{number}", "number_width": 3,
            "allocation": "next unused number per prefix; numbers are never reused, even after deletion"},
     "filename": {"pattern": "{id}-{slug}.md", "slug_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
@@ -178,6 +188,11 @@ schema = {
                       **({"file": path, "singleton": True} if path.endswith(".md") else {"path": path}))
               for p, (t, n, s, a, path) in TYPES.items()},
     "exempt_files": ["design/00-foundations/glossary.md", "design/01-context/conceptual-domain.md"],
+    "project_config": {
+      "file": ".hub/project.yaml",
+      "schema": ".hub/project.schema.json",
+      "repo_alias_pattern": REPO_ALIAS_PATTERN,
+      "repo_entities": REPO_ENTITIES},
     "contract_specs": {
       "rule": "An OpenAPI or AsyncAPI document sits beside its CTR markdown file with the same basename, e.g. CTR-001-invoice-api.md and CTR-001-invoice-api.openapi.yaml. The .md file carries the frontmatter and names the document in spec.",
       "extensions": SPEC_EXTENSIONS},
@@ -249,14 +264,66 @@ schema = {
       "id_must_match_filename": True,
       "spec_file_must_exist": {
         "description": "A CTR spec names a file beside it with the CTR's own basename and an allowed extension, holding a non-empty OpenAPI or AsyncAPI mapping.",
-        "top_level_keys": {".openapi.": "openapi", ".asyncapi.": "asyncapi"}}},
+        "top_level_keys": {".openapi.": "openapi", ".asyncapi.": "asyncapi"}},
+      "repos_must_be_declared": {
+        "description": "Every repo alias in an entity's repos frontmatter must be declared under repos in .hub/project.yaml."},
+      "child_repos_within_epic": {
+        "description": "When both an active epic and an active child story or verification declare repos, every repo on the child should also be listed on the parent epic. Inactive (retired) epics and children are exempt.",
+        "severity": "warning"}},
   },
 }
-text = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+
+project_schema = {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:design-hub:project-config",
+  "title": "Design hub project configuration",
+  "description": "Validates .hub/project.yaml, an optional hub-level registry connecting an independent design hub to one or more external implementation repositories.",
+  "type": "object",
+  "required": ["repos"],
+  "additionalProperties": False,
+  "properties": {
+    "project": {
+      "description": "Human-readable name of the project or product this hub designs.",
+      "type": "string", "minLength": 1, "pattern": "\\S"},
+    "repos": {
+      "description": "Mapping of short repo aliases to external implementation repository metadata.",
+      "type": "object",
+      "patternProperties": {
+        REPO_ALIAS_PATTERN: {
+          "type": "object",
+          "required": ["url"],
+          "additionalProperties": False,
+          "properties": {
+            "url": {
+              "description": "Git remote URL (scheme-based URL such as https:// or ssh://, or SCP-style SSH remote such as git@host:org/repo.git).",
+              "type": "string", "minLength": 1,
+              "pattern": "^([a-zA-Z][a-zA-Z0-9+.-]*://\\S+|[^\\s:@/]+@[^\\s:@/]+:\\S+)$"},
+            "default_branch": {
+              "description": "Default branch name of the repository (e.g. main).",
+              "type": "string", "minLength": 1, "pattern": "^\\S+$"},
+            "description": {
+              "description": "Short summary of what this repository implements.",
+              "type": "string", "minLength": 1, "pattern": "\\S"},
+          },
+        },
+      },
+      "additionalProperties": False,
+    },
+  },
+}
+
+OUTPUTS = [
+  (OUT, json.dumps(schema, indent=2, ensure_ascii=False) + "\n"),
+  (PROJECT_OUT, json.dumps(project_schema, indent=2, ensure_ascii=False) + "\n"),
+]
 if "--check" in sys.argv[1:]:
-    if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
-        sys.exit(f"{OUT} is out of date; run python3 scripts/gen_schema.py")
-    print(f"{OUT} is up to date")
+    stale = [out for out, text in OUTPUTS if not out.exists() or out.read_text(encoding="utf-8") != text]
+    if stale:
+        joined = ", ".join(str(p) for p in stale)
+        sys.exit(f"{joined} is out of date; run python3 scripts/gen_schema.py")
+    for out, _ in OUTPUTS:
+        print(f"{out} is up to date")
 else:
-    OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT}")
+    for out, text in OUTPUTS:
+        out.write_text(text, encoding="utf-8")
+        print(f"wrote {out}")

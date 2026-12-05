@@ -330,7 +330,13 @@ def init_hub(
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(read_asset_bytes(rel))
 
-    (target / ".gitattributes").write_bytes(read_asset_bytes(".gitattributes"))
+    (target / ".gitattributes").write_text(
+        "* text=auto eol=lf\n"
+        "INDEX.md linguist-generated=true\n"
+        ".hub/graph.json linguist-generated=true\n"
+        ".hub/counters.json linguist-generated=true\n",
+        encoding="utf-8",
+    )
     (target / ".gitignore").write_text(".venv/\n__pycache__/\n", encoding="utf-8")
 
     # 5. Thin Makefile, CI caller workflow, requirements-hub.txt, and .hub/framework.json

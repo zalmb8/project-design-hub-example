@@ -2,7 +2,7 @@
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 # Markdown linted by `make lint`; the same globs as the markdownlint step in .github/workflows/validate.yml.
-MD_GLOBS := "*.md" "design/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md"
+MD_GLOBS := "*.md" "design/**/*.md" "examples/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md"
 
 .DEFAULT_GOAL := help
 
@@ -40,20 +40,21 @@ validate-strict: ## Validate and treat every warning as an error
 index: ## Regenerate INDEX.md and .hub/graph.json
 	$(PYTHON) scripts/build_index.py
 
-test: ## Run all seven test suites
+test: ## Run all eight test suites
 	$(PYTHON) tests/test_schema.py
 	$(PYTHON) tests/test_templates.py
 	$(PYTHON) tests/test_validate.py
 	$(PYTHON) tests/test_new_entity.py
 	$(PYTHON) tests/test_build_index.py
 	$(PYTHON) tests/test_check_diff.py
+	$(PYTHON) tests/test_project_repos.py
 	$(PYTHON) tests/test_cli.py
 
 # Fallback when markdownlint-cli2 is not installed: checks only MD009 (trailing spaces) and
 # MD047 (file ends with one newline) over the same files CI lints.
 define LINT_FALLBACK
 import glob, sys
-globs = ["*.md", "design/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md"]
+globs = ["*.md", "design/**/*.md", "examples/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md"]
 files = sorted({f for g in globs for f in glob.glob(g, recursive=True)})
 problems = []
 for name in files:
@@ -83,6 +84,8 @@ check: ## Run everything CI runs: schema, validate, index freshness, lint, tests
 	$(PYTHON) scripts/gen_schema.py --check
 	$(PYTHON) scripts/validate.py
 	$(PYTHON) scripts/build_index.py --check
+	$(PYTHON) scripts/validate.py --strict --root examples/billing-mvp --schema .hub/schema.json
+	$(PYTHON) scripts/build_index.py --check --root examples/billing-mvp --schema .hub/schema.json
 	$(MAKE) lint
 	$(MAKE) test
 

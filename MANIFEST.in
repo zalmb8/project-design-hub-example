@@ -5,5 +5,7 @@ include CONTRIBUTING.md
 include .markdownlint.json
 include .gitattributes
 include .hub/schema.json
+include .hub/project.schema.json
 include .hub/templates/*.md
+include .hub/templates/project.yaml
 include skills/*.md

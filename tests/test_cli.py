@@ -532,6 +532,95 @@ def main() -> int:
             n_override.stdout + n_override.stderr,
         )
 
+        # 9b. Thin-hub + multi-repo (.hub/project.yaml) with ZERO local schemas
+        mr_hub = Path(tmpdir) / "multi-repo-hub"
+        mr_init = run_cli("init", str(mr_hub), "--project", "Multi-Repo Demo", "--owner", "@platform")
+        check("multi-repo thin hub init succeeds without local schemas",
+              mr_init.returncode == 0
+              and not (mr_hub / ".hub" / "schema.json").exists()
+              and not (mr_hub / ".hub" / "project.schema.json").exists(),
+              mr_init.stdout + mr_init.stderr)
+
+        (mr_hub / ".hub" / "project.yaml").write_text(
+            'project: "Multi-Repo Demo"\n'
+            "repos:\n"
+            "  billing-api:\n"
+            '    url: "https://github.com/acme/billing-api"\n'
+            '    default_branch: "main"\n'
+            '    description: "Billing HTTP API"\n',
+            encoding="utf-8",
+        )
+        mr_new = run_cli(
+            "new",
+            "--root",
+            str(mr_hub),
+            "--type",
+            "cmp",
+            "--title",
+            "Billing API",
+            "--owner",
+            "@billing",
+            "--parent",
+            "SYS-001",
+            "--no-index",
+        )
+        mr_cmp = mr_hub / "design/02-logical/components/CMP-001-billing-api.md"
+        mr_cmp.write_text(
+            mr_cmp.read_text(encoding="utf-8").replace("# repos: [service-repo]", "repos: [billing-api]"),
+            encoding="utf-8",
+        )
+        mr_val = run_cli("validate", "--root", str(mr_hub), "--strict")
+        mr_idx = run_cli("index", "--root", str(mr_hub))
+        mr_graph = json.loads((mr_hub / ".hub" / "graph.json").read_text(encoding="utf-8")) if mr_idx.returncode == 0 else {}
+        check(
+            "thin hub validates .hub/project.yaml + entity repos and surfaces project/repos in graph.json",
+            mr_new.returncode == 0
+            and mr_val.returncode == 0
+            and mr_idx.returncode == 0
+            and mr_graph.get("project") == "Multi-Repo Demo"
+            and "billing-api" in mr_graph.get("repos", {})
+            and mr_graph.get("entities", {}).get("CMP-001", {}).get("repos") == ["billing-api"],
+            mr_val.stdout + mr_val.stderr + mr_idx.stdout + mr_idx.stderr,
+        )
+
+        # Undeclared repo alias must fail validation on thin hub
+        mr_cmp.write_text(
+            mr_cmp.read_text(encoding="utf-8").replace("repos: [billing-api]", "repos: [unknown-repo]"),
+            encoding="utf-8",
+        )
+        mr_bad_val = run_cli("validate", "--root", str(mr_hub))
+        check(
+            "thin hub rejects undeclared repo alias in frontmatter",
+            mr_bad_val.returncode == 1 and "unknown-repo" in mr_bad_val.stderr,
+            mr_bad_val.stdout + mr_bad_val.stderr,
+        )
+
+        # Explicit --schema flag support (and fail-fast on missing explicit --schema)
+        ex_val = run_cli(
+            "validate",
+            "--strict",
+            "--root",
+            str(ROOT / "examples" / "billing-mvp"),
+            "--schema",
+            str(ROOT / ".hub" / "schema.json"),
+        )
+        check("design-hub validate --schema validates examples/billing-mvp strictly",
+              ex_val.returncode == 0, ex_val.stdout + ex_val.stderr)
+        ex_idx = run_cli(
+            "index",
+            "--check",
+            "--root",
+            str(ROOT / "examples" / "billing-mvp"),
+            "--schema",
+            str(ROOT / ".hub" / "schema.json"),
+        )
+        check("design-hub index --check --schema verifies examples/billing-mvp index",
+              ex_idx.returncode == 0, ex_idx.stdout + ex_idx.stderr)
+        bad_cli_schema = run_cli("validate", "--root", str(mr_hub), "--schema", str(mr_hub / "nope.json"))
+        check("design-hub validate rejects missing explicit --schema instead of falling back",
+              bad_cli_schema.returncode == 1 and "Schema not found" in bad_cli_schema.stderr,
+              bad_cli_schema.stdout + bad_cli_schema.stderr)
+
         # 10. Verify setup.py build hook collects all required bundled assets, cleans stale files, and skips editable
         sys.path.insert(0, str(ROOT))
         import setup as setup_mod
@@ -539,6 +628,8 @@ def main() -> int:
         bundled_list = set(setup_mod._iter_asset_relpaths())
         expected_bundled = {
             ".hub/schema.json",
+            ".hub/project.schema.json",
+            ".hub/templates/project.yaml",
             "AGENTS.md",
             "CLAUDE.md",
             "CONTRIBUTING.md",
@@ -548,7 +639,7 @@ def main() -> int:
             *(f"skills/{p.name}" for p in (ROOT / "skills").glob("*.md")),
         }
         check(
-            "setup.py bundles schema, all templates, managed docs, and skills",
+            "setup.py bundles schema, project schema, all templates, managed docs, and skills",
             expected_bundled.issubset(bundled_list),
             f"missing: {sorted(expected_bundled - bundled_list)}",
         )
@@ -567,7 +658,10 @@ def main() -> int:
         cmd._copy_framework_assets()
         check(
             "BuildPyWithAssets removes stale assets before copying fresh ones",
-            not stale_file.exists() and (build_lib / "design_hub" / "assets" / ".hub" / "schema.json").is_file(),
+            not stale_file.exists()
+            and (build_lib / "design_hub" / "assets" / ".hub" / "schema.json").is_file()
+            and (build_lib / "design_hub" / "assets" / ".hub" / "project.schema.json").is_file()
+            and (build_lib / "design_hub" / "assets" / ".hub" / "templates" / "project.yaml").is_file(),
         )
 
         editable_lib = Path(tmpdir) / "fake-editable-lib"

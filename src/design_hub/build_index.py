@@ -16,6 +16,7 @@ from design_hub.validate import (
     iter_link_targets,
     load_schema,
     parse_frontmatter,
+    parse_project_config,
 )
 
 REVERSE_LINK_NAMES = {
@@ -101,8 +102,18 @@ def spec_path(path: Path, spec: str, root: Path) -> str:
         ) from None
 
 
-def build_graph(root: Path, schema: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
-    schema = schema if schema is not None else load_schema(root)
+def build_graph(
+    root: Path,
+    schema: dict[str, Any] | None = None,
+    schema_path: Path | None = None,
+    *,
+    allow_bundled_fallback: bool = True,
+) -> dict[str, dict[str, Any]]:
+    schema = (
+        schema
+        if schema is not None
+        else load_schema(root, schema_path, allow_bundled_fallback=allow_bundled_fallback)
+    )
     key_order = _link_key_order(schema)
     nodes: dict[str, dict[str, Any]] = {}
     reverse_map: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
@@ -133,6 +144,8 @@ def build_graph(root: Path, schema: dict[str, Any] | None = None) -> dict[str, d
             node["verdict"] = data["verdict"]
         if "spec" in data and isinstance(data["spec"], str):
             node["spec"] = spec_path(path, data["spec"], root)
+        if "repos" in data and isinstance(data["repos"], list):
+            node["repos"] = list(data["repos"])
         nodes[entity_id] = node
 
         for link_key, dst_id in iter_link_targets(links):
@@ -144,6 +157,32 @@ def build_graph(root: Path, schema: dict[str, Any] | None = None) -> dict[str, d
         node["reverse_links"] = {k: sort_ids(v) for k, v in sorted(rev.items())}
 
     return {k: nodes[k] for k in sort_ids(list(nodes))}
+
+
+def build_project_metadata(root: Path) -> dict[str, Any]:
+    """Return top-level project/repos metadata for graph.json, or {} if .hub/project.yaml is absent."""
+    data, err = parse_project_config(root)
+    if err is not None:
+        raise ValueError(f".hub/project.yaml: {err}")
+    if data is None:
+        return {}
+    meta: dict[str, Any] = {}
+    if "project" in data:
+        if not isinstance(data["project"], str):
+            raise TypeError(".hub/project.yaml: 'project' must be a string")
+        meta["project"] = data["project"]
+    repos = data.get("repos")
+    if not isinstance(repos, dict):
+        raise TypeError(".hub/project.yaml: 'repos' must be a mapping")
+    if not all(isinstance(k, str) for k in repos):
+        raise ValueError(".hub/project.yaml: repo aliases must be strings")
+    cleaned_repos: dict[str, dict[str, Any]] = {}
+    for alias, entry in sorted(repos.items()):
+        if not isinstance(entry, dict) or not all(isinstance(k, str) for k in entry):
+            raise ValueError(f".hub/project.yaml: repo '{alias}' must be a string-keyed mapping")
+        cleaned_repos[alias] = dict(entry)
+    meta["repos"] = cleaned_repos
+    return meta
 
 
 def escape_cell(text: str) -> str:
@@ -162,8 +201,12 @@ def format_links(links: dict[str, Any]) -> str:
     return escape_cell("; ".join(parts)) if parts else "—"
 
 
-def render_index_md(nodes: dict[str, dict[str, Any]], schema: dict[str, Any] | None = None) -> str:
-    schema = schema if schema is not None else load_schema(None)
+def render_index_md(
+    nodes: dict[str, dict[str, Any]],
+    schema: dict[str, Any] | None = None,
+    schema_path: Path | None = None,
+) -> str:
+    schema = schema if schema is not None else load_schema(None, schema_path)
     sections = layer_order(schema)
 
     unplaced = [n["id"] for n in nodes.values() if sum(n["type"] in types for _, types in sections) != 1]
@@ -212,7 +255,12 @@ def render_index_md(nodes: dict[str, dict[str, Any]], schema: dict[str, Any] | N
     return "\n".join(lines).rstrip() + "\n"
 
 
-def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    default_root: Path | None = None,
+    allow_bundled_fallback: bool = True,
+) -> int:
     root_default = default_root if default_root is not None else Path.cwd()
     parser = argparse.ArgumentParser(description="Build .hub/graph.json and INDEX.md.")
     parser.add_argument(
@@ -221,20 +269,42 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
         help="Exit non-zero if INDEX.md or .hub/graph.json is out of date.",
     )
     parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
+    parser.add_argument(
+        "--schema",
+        type=Path,
+        default=None,
+        help="Schema JSON path (default: <root>/.hub/schema.json, or bundled schema for design-hub CLI).",
+    )
     args = parser.parse_args(argv)
-    root = args.root.resolve()
+    root = args.root
+    if args.schema is not None:
+        schema_path: Path | None = args.schema
+        if not schema_path.is_file():
+            print(f"ERROR: Schema not found at {schema_path}. Run 'make validate' first.", file=sys.stderr)
+            return 1
+    else:
+        local_schema = root / ".hub" / "schema.json"
+        if local_schema.is_file():
+            schema_path = local_schema
+        elif allow_bundled_fallback:
+            schema_path = None
+        else:
+            print(f"ERROR: Schema not found at {local_schema}. Run 'make validate' first.", file=sys.stderr)
+            return 1
+
     graph_path = root / ".hub" / "graph.json"
     index_path = root / "INDEX.md"
 
     try:
-        schema = load_schema(root)
+        schema = load_schema(root, schema_path, allow_bundled_fallback=allow_bundled_fallback)
+        project_meta = build_project_metadata(root)
         nodes = build_graph(root, schema)
         index_text = render_index_md(nodes, schema)
-    except (ValueError, KeyError, OSError) as exc:
+        graph_doc: dict[str, Any] = {**project_meta, "entities": nodes}
+        graph_text = json.dumps(graph_doc, indent=2, ensure_ascii=False) + "\n"
+    except (ValueError, TypeError, KeyError, OSError) as exc:
         print(f"ERROR: {exc}. Run 'make validate' first.", file=sys.stderr)
         return 1
-
-    graph_text = json.dumps({"entities": nodes}, indent=2, ensure_ascii=False) + "\n"
 
     if args.check:
         stale = [

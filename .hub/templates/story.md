@@ -6,6 +6,7 @@ altitude: execution
 status: draft
 owner: "@handle"
 updated: {{DATE}}
+# repos: [service-repo]
 links:
   parent: [EPC-001] # Required for STR
   implements: [CMP-001] # CMP, CTR, or DOM
@@ -31,8 +32,8 @@ links:
 -
 
 ## Target Files / Modules
-<!-- Exact paths or modules the agent should create or modify. -->
-- `src/...`
+<!-- Exact paths or modules the agent should create or modify. Use `<repo-alias>:src/...` for multi-repo hubs (.hub/project.yaml), or `src/...` for single-repo hubs. -->
+- `<repo-alias>:src/...` (or `src/...` in a single-repo hub)
 
 ## Implementation Details
 <!-- Deterministic requirements: exact contract mappings, schema changes, or state transitions. -->

@@ -9,7 +9,7 @@ make setup   # creates .venv; installs requirements-dev.lock (--require-hashes) 
 make help    # lists every target and its variables
 ```
 
-Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre-commit-config.yaml` (schema freshness, validation, index freshness, markdownlint) on each commit.
+Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre-commit-config.yaml` (schema freshness, validation, index freshness, and markdownlint for both root `design/` and `examples/billing-mvp/`) on each commit.
 
 ## Core Principles
 
@@ -30,6 +30,17 @@ Optional: `pip install pre-commit && pre-commit install` runs the hooks in `.pre
 - **Quote titles in YAML:** Keep `title: "..."` double-quoted and escape internal `"` and `\` so colons, `@`, and `#` do not break YAML parsing.
 - **No empty link arrays:** Omit unused link keys or leave them commented out. Do not leave `parent: []` in frontmatter.
 - **Formatting:** Follow `.markdownlint.json` (no trailing spaces / `MD009`). `make lint` runs `markdownlint-cli2` like CI, or a built-in `MD009`/`MD047` fallback when it is not installed.
+
+---
+
+## Connecting External Code Repositories
+
+A design hub can live in its own repository separate from the code repository (or repositories) it governs—no monorepo is required:
+
+1. **Declare repos in `.hub/project.yaml`:** Copy `.hub/templates/project.yaml` to `.hub/project.yaml` and register each implementation repo under `repos:` with a lowercase-hyphenated alias (`^[a-z0-9][a-z0-9-]*$`), a required `url`, and optional `default_branch` and `description`. Leave `.hub/project.yaml` absent for hubs that do not need repo linking.
+2. **Tag entities with `repos:`:** Add optional `repos: [<alias>, ...]` frontmatter to `CMP`, `EPC`, `STR`, and `VER` entities to map design and execution work to the repo(s) it touches.
+3. **Qualify paths and test commands:** In multi-repo hubs, write `STR` **Target Files / Modules** as `<repo-alias>:path/to/file` (e.g., `billing-api:src/invoices/handler.py`) and state which repo runs each command in `VER` **Harness & Execution Command**. In single-repo hubs, omit `repos:` and use plain relative paths (`src/...`).
+4. **Validation & graph output:** `scripts/validate.py` validates `.hub/project.yaml` against `.hub/project.schema.json`, requires every `repos:` alias on an entity to be declared in `.hub/project.yaml` (`repos_must_be_declared`), and warns if a child `STR`/`VER` declares a repo not listed on its parent `EPC` (`child_repos_within_epic`). `scripts/build_index.py` surfaces entity `repos` and top-level `project`/`repos` metadata in `.hub/graph.json` whenever `.hub/project.yaml` is present.
 
 ---
 
@@ -104,22 +115,28 @@ IDs are allocated sequentially, so two branches created at the same time can bot
   ```
 
   `renumber.py` renames the file (and a `CTR`'s spec file), rewrites every whole-token reference under `design/`, advances `.hub/counters.json`, and regenerates the index. It refuses `SYS-001`, a type change, a `NEW` that is taken or at/below `.hub/counters.json`'s high-water mark, and an `OLD` held by two files—so if both `CMP-002` files already sit side by side after a merge, rename yours to the next free ID by hand first, then run `make index` and `make check`. Pick `NEW` as one past the highest ID used on either branch.
-- **Generated index & counter merge conflicts:** `INDEX.md`, `.hub/graph.json`, and `.hub/counters.json` are marked `linguist-generated=true` in `.gitattributes`. Never hand-merge `INDEX.md` or `.hub/graph.json`:
+- **Generated index & counter merge conflicts:** `INDEX.md`, `.hub/graph.json`, and `.hub/counters.json` (along with their counterparts under `examples/*/`) are marked `linguist-generated=true` in `.gitattributes`. Never hand-merge `INDEX.md` or `.hub/graph.json`:
 
   ```bash
   git checkout --ours INDEX.md .hub/graph.json && make index
   ```
 
-  If `.hub/counters.json` conflicts, keep the larger integer for each prefix.
+  If `examples/billing-mvp/` is updated or its generated index conflicts, rebuild it against the root schema:
+
+  ```bash
+  python3 scripts/build_index.py --root examples/billing-mvp --schema .hub/schema.json
+  ```
+
+  If `.hub/counters.json` (or `examples/billing-mvp/.hub/counters.json`) conflicts, keep the larger integer for each prefix.
 
 ---
 
 ## Pull Request Checklist
 
-Before opening a PR that modifies `design/`:
+Before opening a PR that modifies `design/` or `examples/billing-mvp/`:
 
-- [ ] `make check` passes (schema freshness, validation, index freshness, Markdown lint, all six test suites). CI runs the same command.
+- [ ] `make check` passes (schema freshness, validation, index freshness, Markdown lint, and all seven test suites, covering both root `design/` and `examples/billing-mvp/`). CI runs the same command.
 - [ ] `make check-diff` passes, or the PR carries the `allow-approved-edit` label with a reason.
-- [ ] `INDEX.md` and `.hub/graph.json` are up to date (`make index`; `make new` and `make renumber` refresh them automatically).
+- [ ] `INDEX.md` and `.hub/graph.json` are up to date (`make index`; `make new` and `make renumber` refresh them automatically; for `examples/billing-mvp/`, run `python3 scripts/build_index.py --root examples/billing-mvp --schema .hub/schema.json`).
 - [ ] Any `approved` or `ready` entity has no open `changes_requested` or `blocked` `REV` pointing to it, and ideally a `resolved` `REV` with `verdict: approved` (`make validate-strict`).
 - [ ] Any `resolved` `QST` has an `accepted` or `resolved` `ADR`, `SPK`, or `RFC` linked via `answers`.

@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent
 
 SINGLE_ASSETS = (
     ".hub/schema.json",
+    ".hub/project.schema.json",
+    ".hub/templates/project.yaml",
     "AGENTS.md",
     "CLAUDE.md",
     "CONTRIBUTING.md",

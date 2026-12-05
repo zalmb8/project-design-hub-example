@@ -26,7 +26,18 @@ except ImportError as exc:  # pragma: no cover - exercised by hand
         "Run: pip install -r requirements-dev.txt  (or: make setup)"
     )
 
-from design_hub.assets import load_schema as _load_schema
+from design_hub.assets import (
+    load_project_schema as _load_project_schema,
+)
+from design_hub.assets import (
+    load_schema as _load_schema,
+)
+from design_hub.assets import (
+    resolve_project_schema_path as _resolve_project_schema_path,
+)
+
+PROJECT_CONFIG_REL = Path(".hub") / "project.yaml"
+PROJECT_SCHEMA_REL = Path(".hub") / "project.schema.json"
 
 IMPLEMENTED_RULES = {
     "targets_must_exist",
@@ -53,6 +64,8 @@ IMPLEMENTED_RULES = {
     "file_must_match_type_path",
     "id_must_match_filename",
     "spec_file_must_exist",
+    "repos_must_be_declared",
+    "child_repos_within_epic",
 }
 
 DELIMITER = re.compile(r"---[ \t]*")
@@ -156,9 +169,95 @@ def iter_link_targets(links: dict[str, Any] | None) -> list[tuple[str, str]]:
     return pairs
 
 
-def load_schema(root: Path | None = None) -> dict[str, Any]:
-    """Load `.hub/schema.json` from `root` if present, else fall back to the bundled schema."""
-    return _load_schema(root)
+def load_schema(
+    root: Path | None = None,
+    schema_path: Path | None = None,
+    *,
+    allow_bundled_fallback: bool = True,
+) -> dict[str, Any]:
+    """Load `.hub/schema.json` from `schema_path`, `root`, or bundled package assets."""
+    return _load_schema(root, schema_path, allow_bundled_fallback=allow_bundled_fallback)
+
+
+def parse_project_config(root: Path) -> tuple[dict[str, Any] | None, str | None]:
+    """Parse optional .hub/project.yaml with UniqueKeyLoader.
+
+    Returns (None, None) when the file does not exist, (data, None) on success,
+    or (None, error_message) on a YAML or top-level structure error.
+    """
+    path = root / PROJECT_CONFIG_REL
+    if not path.is_file():
+        return None, None
+    try:
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+    except yaml.YAMLError as exc:
+        return None, f"YAML parse error: {exc}"
+    if not isinstance(data, dict):
+        return None, "Must be a YAML mapping."
+    return data, None
+
+
+def _non_string_keys(obj: Any, prefix: str = "") -> list[str]:
+    errs: list[str] = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if not isinstance(k, str):
+                loc = prefix or "<root>"
+                errs.append(f"{PROJECT_CONFIG_REL.as_posix()} [{loc}]: Key {k!r} must be a string.")
+            else:
+                child = f"{prefix}.{k}" if prefix else k
+                errs.extend(_non_string_keys(v, child))
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            errs.extend(_non_string_keys(item, f"{prefix}.{idx}" if prefix else str(idx)))
+    return errs
+
+
+def resolve_project_schema_path(root: Path, schema_path: Path | None = None) -> Path:
+    """Locate project.schema.json beside schema_path (when --schema is passed), else under root."""
+    return _resolve_project_schema_path(root, schema_path)
+
+
+def validate_project_config(
+    root: Path,
+    schema_path: Path | None = None,
+    *,
+    allow_bundled_fallback: bool = True,
+) -> tuple[bool, bool, set[str], list[str]]:
+    """Validate optional .hub/project.yaml against project.schema.json.
+
+    Returns (exists, valid, declared_repos, errors).
+    """
+    path = root / PROJECT_CONFIG_REL
+    if not path.is_file():
+        return False, False, set(), []
+    data, err = parse_project_config(root)
+    if err or data is None:
+        return True, False, set(), [f"{PROJECT_CONFIG_REL.as_posix()}: {err}"]
+    key_errs = _non_string_keys(data)
+    if key_errs:
+        return True, False, set(), key_errs
+    try:
+        proj_schema = _load_project_schema(
+            root,
+            schema_path=schema_path,
+            allow_bundled_fallback=allow_bundled_fallback,
+        )
+    except FileNotFoundError:
+        return True, False, set(), [
+            f"{PROJECT_SCHEMA_REL.as_posix()}: Schema not found; run python3 scripts/gen_schema.py."
+        ]
+    except (OSError, ValueError, TypeError) as exc:
+        return True, False, set(), [f"{PROJECT_SCHEMA_REL.as_posix()}: Could not load schema: {exc}"]
+    proj_validator = Draft202012Validator(proj_schema)
+    errs: list[str] = []
+    for e in sorted(proj_validator.iter_errors(data), key=lambda err_item: list(err_item.path)):
+        loc = ".".join(str(p) for p in e.path) or "<root>"
+        errs.append(f"{PROJECT_CONFIG_REL.as_posix()} [{loc}]: {e.message}")
+    if errs:
+        return True, False, set(), errs
+    repos = data.get("repos") or {}
+    return True, True, set(repos.keys()), []
 
 
 def enabled_rules(schema: dict[str, Any]) -> dict[str, Any]:
@@ -219,22 +318,41 @@ def spec_problem(
     return None
 
 
-def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
+def validate(
+    root: Path,
+    schema_path: Path | None = None,
+    schema: dict[str, Any] | None = None,
+    *,
+    allow_bundled_fallback: bool = True,
+) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
     """Return (errors, warnings, valid entities by ID) for the hub at root."""
-    schema = load_schema(root)
+    schema = (
+        schema
+        if schema is not None
+        else load_schema(root, schema_path, allow_bundled_fallback=allow_bundled_fallback)
+    )
+    if schema_path is not None:
+        try:
+            schema_label = str(schema_path.relative_to(root))
+        except ValueError:
+            schema_label = str(schema_path)
+    else:
+        schema_label = ".hub/schema.json"
+
     xhub = schema.get("x-hub", {})
     rules = enabled_rules(schema)
     types = xhub.get("types", {})
     status_sets = xhub.get("status_sets", {})
+    entity_defs = schema.get("$defs", {}).get("entity", {})
     validator = Draft202012Validator(schema)
 
     errors: list[str] = []
     warnings: list[str] = []
     for name in sorted(set(rules) - IMPLEMENTED_RULES):
-        errors.append(f".hub/schema.json: graph rule '{name}' is not implemented by scripts/validate.py.")
+        errors.append(f"{schema_label}: graph rule '{name}' is not implemented by scripts/validate.py.")
     for name, value in sorted(xhub.get("graph_rules", {}).items()):
         if not value:
-            warnings.append(f".hub/schema.json: graph rule '{name}' is disabled.")
+            warnings.append(f"{schema_label}: graph rule '{name}' is disabled.")
 
     def report(rule: Any, message: str) -> None:
         """Record message as a warning or an error, per the rule's severity (default error)."""
@@ -244,6 +362,13 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
     entities: dict[str, dict[str, Any]] = {}
     paths: dict[str, Path] = {}
     known_ids: dict[str, Path] = {}  # every ID seen, even on schema-invalid files, so links to them are not "broken"
+
+    project_exists, project_valid, declared_repos, project_errors = validate_project_config(
+        root,
+        schema_path=schema_path,
+        allow_bundled_fallback=allow_bundled_fallback,
+    )
+    errors.extend(project_errors)
 
     # Pass 1: parse frontmatter and run per-file JSON Schema validation
     for path in entity_files(root, xhub):
@@ -265,14 +390,20 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
         date_err = updated_error(data.get("updated"))
         schema_errs = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
         failed_fields = {e.path[0] for e in schema_errs if e.path}
+        prefix = entity_id.split("-")[0] if isinstance(entity_id, str) else ""
+        known_type_fields = set(entity_defs.get(prefix, {}).get("properties", ()))
+        has_other_schema_err = any(err_item.validator != "unevaluatedProperties" for err_item in schema_errs)
         for e in schema_errs:
             if date_err and list(e.path) == ["updated"]:
                 continue  # the date check below says the same thing more precisely
             if e.validator == "unevaluatedProperties":
-                # A type-only field (spec, verdict) with a bad value also shows up as "unexpected";
-                # drop that echo when every field it names already has its own error.
+                # When an entity's $defs/entity/<TYPE> branch fails on another field (or on a type-only
+                # field itself), Draft 2020-12 drops annotations from the failing branch so valid
+                # type-only fields (spec, verdict, repos) also show up as "unexpected". Drop that echo
+                # when every named field already failed or is declared on this entity type's schema.
                 names = re.findall(r"'([^']*)'", e.message.partition("(")[2])
-                if names and all(n in failed_fields for n in names):
+                allowed_echo = failed_fields | (known_type_fields if has_other_schema_err else set())
+                if names and all(n in allowed_echo for n in names):
                     continue
             loc = ".".join(str(p) for p in e.path) or "<root>"
             file_errors.append(f"{rel} [{loc}]: {e.message}")
@@ -540,27 +671,96 @@ def validate(root: Path) -> tuple[list[str], list[str], dict[str, dict[str, Any]
                         f"'{child['status']}'."
                     )
 
+        if "repos_must_be_declared" in rules and "repos" in data:
+            if not project_exists:
+                errors.append(
+                    f"{rel}: Declares repos ({', '.join(data['repos'])}) but "
+                    f"{PROJECT_CONFIG_REL.as_posix()} does not exist."
+                )
+            elif project_valid:
+                for alias in data["repos"]:
+                    if alias not in declared_repos:
+                        errors.append(
+                            f"{rel}: Unknown repo alias '{alias}' (not declared in "
+                            f"{PROJECT_CONFIG_REL.as_posix()})."
+                        )
+
+        rule = rules.get("child_repos_within_epic")
+        if rule and data["type"] in ("str", "ver") and "repos" in data and not is_inactive(src_id):
+            for epc_id in targets(src_id, "parent"):
+                if (
+                    epc_id in entities
+                    and entities[epc_id]["type"] == "epc"
+                    and "repos" in entities[epc_id]
+                    and not is_inactive(epc_id)
+                ):
+                    epc_repos = set(entities[epc_id]["repos"])
+                    extra = [
+                        r
+                        for r in data["repos"]
+                        if r not in epc_repos and (r in declared_repos or "repos_must_be_declared" not in rules)
+                    ]
+                    if extra:
+                        report(
+                            rule,
+                            f"{rel}: Declares repo(s) {', '.join(repr(r) for r in extra)} not listed on parent "
+                            f"'{epc_id}' ({', '.join(entities[epc_id]['repos'])}).",
+                        )
+
     return errors, warnings, entities
 
 
-def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    default_root: Path | None = None,
+    allow_bundled_fallback: bool = True,
+) -> int:
     root_default = default_root if default_root is not None else Path.cwd()
     parser = argparse.ArgumentParser(description="Validate design/ against the design hub schema.")
     parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
+    parser.add_argument(
+        "--schema",
+        type=Path,
+        default=None,
+        help="Schema JSON path (default: <root>/.hub/schema.json, or bundled schema for design-hub CLI).",
+    )
     parser.add_argument("--strict", action="store_true", help="Treat warnings as errors (exit 1 if any).")
     args = parser.parse_args(argv)
 
-    root = args.root.resolve()
+    root = args.root
+    if args.schema is not None:
+        schema_path: Path | None = args.schema
+        if not schema_path.is_file():
+            print(f"ERROR: Schema not found at {schema_path}", file=sys.stderr)
+            return 1
+    else:
+        local_schema = root / ".hub" / "schema.json"
+        if local_schema.is_file():
+            schema_path = local_schema
+        elif allow_bundled_fallback:
+            schema_path = None
+        else:
+            print(f"ERROR: Schema not found at {local_schema}", file=sys.stderr)
+            return 1
+
     if not (root / "design").is_dir():
         print(f"ERROR: No design/ directory found at {root / 'design'}", file=sys.stderr)
         return 1
 
     try:
-        errors, warnings, entities = validate(root)
-    except (OSError, ValueError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        schema = load_schema(root, schema_path, allow_bundled_fallback=allow_bundled_fallback)
+    except (OSError, ValueError, TypeError) as exc:
+        loc = schema_path if schema_path is not None else "bundled .hub/schema.json"
+        print(f"ERROR: Could not load schema at {loc}: {exc}", file=sys.stderr)
         return 1
 
+    errors, warnings, entities = validate(
+        root,
+        schema_path=schema_path,
+        schema=schema,
+        allow_bundled_fallback=allow_bundled_fallback,
+    )
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     if errors:
@@ -572,7 +772,7 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
         print(f"Validation failed in --strict mode: {len(warnings)} warning(s) treated as errors.", file=sys.stderr)
         return 1
 
-    rule_count = len(enabled_rules(load_schema(root)))
+    rule_count = len(enabled_rules(schema))
     print(
         f"OK: Validated {len(entities)} entity file(s) "
         f"(schema + {rule_count} cross-file rules, {len(warnings)} warning(s))."

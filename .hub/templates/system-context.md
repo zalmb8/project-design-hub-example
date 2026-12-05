@@ -19,6 +19,7 @@ links:
 <!-- Why this system exists and the core problem it solves. -->
 
 ## System Boundaries
+<!-- Implementation repository mappings (aliases, URLs, default branches) live in `.hub/project.yaml` (template: `.hub/templates/project.yaml`). -->
 **In Scope:**
 
 -
