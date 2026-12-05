@@ -80,7 +80,7 @@ Optional: `pip install pre-commit && pre-commit install` runs the schema, valida
 
 ## Packaging & Independent Project Hubs
 
-This framework is also packaged as an installable Python CLI (`design-hub`) with a reusable GitHub Actions workflow (`.github/workflows/validate-hub.yml`) so individual projects can run ultra-thin design hubs without copying `scripts/`, `.hub/schema.json`, or `.hub/templates/`.
+This framework is also packaged as an installable Python CLI (`design-hub`) with a reusable GitHub Actions workflow (`.github/workflows/validate-hub.yml`) so individual projects can run ultra-thin design hubs without copying `scripts/`, `.hub/schema.json`, `.hub/project.schema.json`, or `.hub/templates/`.
 
 ```bash
 # Install from a pinned git tag
@@ -93,7 +93,7 @@ design-hub init ./my-hub --project "My Project" --owner "@my-org/arch" --framewo
 design-hub sync
 ```
 
-See [docs/packaging.md](docs/packaging.md) for the full installation, CLI, reusable workflow, and upgrade guide.
+Independent hubs can optionally add `.hub/project.yaml` to map short repo aliases to external code repositories; `design-hub validate` validates it against the bundled `.hub/project.schema.json` automatically. See [docs/packaging.md](docs/packaging.md) for the full installation, `.hub/project.yaml`, CLI, reusable workflow, and upgrade guide.
 
 ## Parallel Branches
 
