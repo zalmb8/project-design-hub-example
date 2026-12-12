@@ -6,7 +6,7 @@ altitude: logical
 status: resolved
 verdict: approved
 owner: "@zalmb8"
-updated: 2026-12-04
+updated: 2026-12-12
 links:
   affects: [CMP-001, CTR-001, DOM-001]
 ---
@@ -21,7 +21,7 @@ links:
 
 ## Gaps & Inconsistencies
 - **[G1]** The component listed a `GET /v1/invoices/{id}` endpoint that no epic, story or contract covers.
-- **[G2]** The contract must state that `tenant_id` in the body is rejected, so isolation does not depend on implementation choice.
+- **[G2]** The contract must state that `tenant_id` in the body is rejected, so isolation does not depend on implementation choice (carried forward from `REV-001` D1).
 
 ## Suggestions (Non-Blocking)
 - **[S1]** Add a read contract (`GET /v1/invoices/{id}`) in a later slice, with cross-tenant reads returning `404` per `NFR-001`.
@@ -32,4 +32,5 @@ links:
 | B1 | Fixed | `CTR-001` added with an OpenAPI 3.1 spec; `CMP-001` exposes it. |
 | G1 | Fixed | Out-of-scope endpoint removed from `CMP-001` Interfaces. |
 | G2 | Fixed | `CTR-001` rejects unknown fields, including `tenant_id`, with `422`. |
-| S1 | Deferred | Out of scope for the invoicing MVP. |
+| S1 | Postponed | Out of scope for the invoicing MVP. |
+| REV-001 D1 | Answered | Raised here as G2; `CTR-001` now rejects a body `tenant_id` as an unknown field with `422`. |

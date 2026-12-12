@@ -86,6 +86,39 @@ def list_skill_assets() -> list[str]:
     return []
 
 
+TEMPLATE_EXTRA_NAMES: frozenset[str] = frozenset({"project.yaml"})
+
+
+def _is_template_asset(name: str) -> bool:
+    """Match the templates setup.py bundles: `.hub/templates/*.md` plus `project.yaml`."""
+    return name.endswith(".md") or name in TEMPLATE_EXTRA_NAMES
+
+
+def list_template_assets() -> list[str]:
+    """Return sorted repo-relative POSIX paths for all bundled .hub/templates/ files."""
+    bundled = _bundled_assets_root()
+    if bundled is not None:
+        templates_dir = bundled.joinpath(".hub").joinpath("templates")
+        if templates_dir.is_dir():
+            return sorted(
+                f".hub/templates/{entry.name}"
+                for entry in templates_dir.iterdir()
+                if entry.is_file() and _is_template_asset(entry.name)
+            )
+
+    repo_root = _repo_checkout_root()
+    if repo_root is not None:
+        templates_dir = repo_root / ".hub" / "templates"
+        if templates_dir.is_dir():
+            return sorted(
+                f".hub/templates/{p.name}"
+                for p in templates_dir.iterdir()
+                if p.is_file() and _is_template_asset(p.name)
+            )
+
+    return []
+
+
 def managed_files() -> list[str]:
     """Canonical list of framework-managed files kept in sync by `design-hub sync`."""
     return [*MANAGED_ROOT_FILES, *list_skill_assets()]

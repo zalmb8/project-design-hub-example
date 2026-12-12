@@ -88,7 +88,7 @@ help: ## Show this summary of targets and variables
 	@echo '                       [TARGET=CMP-001] [IMPLEMENTS=CMP-001,CTR-001] [ALTITUDE=context]'
 	@echo '  make renumber        OLD=CMP-002 NEW=CMP-003 [DRY_RUN=1]'
 	@echo '  make check-diff      [BASE=main] [ALLOW=1]   (ALLOW=1 passes --allow-approved-edit)'
-	@echo '  make sync            [CHECK=1] [DRY_RUN=1]'
+	@echo '  make sync            [CHECK=1] [DRY_RUN=1] [TEMPLATES=1] [STRICT_TEMPLATES=1]'
 	@echo '  make github-setup    [REPO=owner/repo] [TEAM=1] [DRY_RUN=1]'
 
 setup: ## Create .venv and install the pinned design-hub CLI from requirements-hub.txt
@@ -134,6 +134,8 @@ sync: ## Sync framework-managed docs (AGENTS.md, skills/, etc.) with installed d
 	@flags=""; \\
 	case "$$CHECK" in 1|true|yes) flags="$$flags --check" ;; esac; \\
 	case "$$DRY_RUN" in 1|true|yes) flags="$$flags --dry-run" ;; esac; \\
+	case "$$TEMPLATES" in 1|true|yes) flags="$$flags --templates" ;; esac; \\
+	case "$$STRICT_TEMPLATES" in 1|true|yes) flags="$$flags --strict-templates" ;; esac; \\
 	$(DESIGN_HUB) sync $$flags
 
 github-setup: ## Configure GitHub branch ruleset, override label, and auto-delete branches
