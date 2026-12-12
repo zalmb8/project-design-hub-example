@@ -210,7 +210,8 @@ Entity templates (`.hub/templates/*.md`, such as the `REV` template `review.md`)
 
 | Hub layout | How it gets new templates |
 | :--- | :--- |
-| Thin hub (no `.hub/templates/`) | Automatically. `design-hub new` reads the templates bundled with the installed package, so `pip install --upgrade -r requirements-hub.txt` is the whole upgrade. |
+| Thin hub (no `.hub/templates/`) | Automatically. `design-hub new` reads the templates bundled with the installed package, so bumping the pinned tag (step 1) and running `pip install --upgrade -r requirements-hub.txt` is the whole upgrade. |
 | Hub with local overrides in `.hub/templates/` | Manually, per override. `design-hub sync` lists each override that differs from the bundled template (see [Optional Local Overrides](#optional-local-overrides)); merge the changes or delete the override. |
+| Hub cloned or copied from a framework checkout, with a full, unmodified `.hub/templates/` | Delete `.hub/templates/` (or just the files you never changed). The hub then uses the bundled templates, picks up future template changes automatically, and `sync` stops printing the drift `NOTE`. |
 
 Skills (`skills/*.md`) are managed files, so `design-hub sync` rewrites them. A skill and the template it fills (for example, `skills/advisory-review.md` and `review.md`) change together in one framework release, so upgrade the package and run `sync` together.

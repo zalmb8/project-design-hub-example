@@ -169,7 +169,7 @@
       "altitude": "context",
       "status": "resolved",
       "owner": "@zalmb8",
-      "updated": "2026-12-04",
+      "updated": "2026-12-12",
       "path": "design/governance/reviews/REV-001-system-context-review.md",
       "links": {
         "affects": [
@@ -186,7 +186,7 @@
       "altitude": "logical",
       "status": "resolved",
       "owner": "@zalmb8",
-      "updated": "2026-12-04",
+      "updated": "2026-12-12",
       "path": "design/governance/reviews/REV-002-billing-logical-design-review.md",
       "links": {
         "affects": [

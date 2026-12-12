@@ -80,8 +80,16 @@ def plan_sync(root: Path) -> list[tuple[str, str, bytes]]:
     return changes
 
 
-def template_override_drift(root: Path) -> list[str]:
-    """Return local `.hub/templates/` overrides whose bytes differ from the bundled template.
+def _normalize_newlines(data: bytes) -> bytes:
+    return data.replace(b"\r\n", b"\n")
+
+
+def template_override_drift(root: Path) -> tuple[list[str], list[tuple[str, str]]]:
+    """Compare local `.hub/templates/` overrides with the bundled templates.
+
+    Returns `(drifted, unreadable)`: the overrides whose content differs from the bundled
+    template (ignoring CRLF vs LF line endings), and `(path, error)` for each override that
+    could not be read. One unreadable file never hides drift in the others.
 
     Thin hubs have no `.hub/templates/`: `design-hub new` reads the bundled templates, so a
     framework upgrade delivers template changes on its own. A local override is the hub's own
@@ -89,19 +97,30 @@ def template_override_drift(root: Path) -> list[str]:
     merge the bundled changes (or delete the override to fall back to the bundled template).
     """
     drifted: list[str] = []
+    unreadable: list[tuple[str, str]] = []
     for rel in list_template_assets():
         local = root / rel
-        if local.is_file() and local.read_bytes() != read_asset_bytes(rel):
+        if not local.is_file():
+            continue
+        try:
+            local_bytes = local.read_bytes()
+            bundled_bytes = read_asset_bytes(rel)
+        except OSError as exc:
+            unreadable.append((rel, str(exc)))
+            continue
+        if _normalize_newlines(local_bytes) != _normalize_newlines(bundled_bytes):
             drifted.append(rel)
-    return drifted
+    return drifted, unreadable
 
 
 def _report_template_drift(root: Path) -> None:
     try:
-        drifted = template_override_drift(root)
+        drifted, unreadable = template_override_drift(root)
     except OSError as exc:
         print(f"WARNING: could not compare local .hub/templates/ overrides: {exc}", file=sys.stderr)
         return
+    for rel, error in unreadable:
+        print(f"WARNING: could not compare local template override {rel}: {error}", file=sys.stderr)
     if not drifted:
         return
     print(

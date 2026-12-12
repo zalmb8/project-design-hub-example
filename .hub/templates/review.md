@@ -30,12 +30,12 @@ links:
 - **[S1]**
 
 ## Deferred to Lower Altitude
-<!-- Valid questions whose answer belongs to a lower-altitude entity (data invariants, state transitions, validation rules, UI behavior, setting precedence, interface/query semantics). Name the entity type (and ID if it exists) that must answer each one, and do not propose an answer here. These never affect the verdict. Delete this section if there are none. -->
-- **[D1]** <question> → `DOM` (e.g., "Invoice domain model")
+<!-- Valid questions whose answer belongs to an entity at a STRICTLY LOWER altitude than this review (from `foundation` or `context`: `DOM`, `CTR`, `CMP`, `STR`; from `logical`: `STR`, `VER`). Name the entity type, or its ID when known, that must answer each one, and do not propose an answer here. These never affect the verdict. If nothing is deferred, delete this section and the `D1` row in the Resolution Log. -->
+- **[D1]** _question_ → `STR` (e.g., "Create invoice story")
 
 ## Resolution Log
-<!-- B#, G# and S# rows: Open, Fixed, Accepted, Postponed, or Won't Fix. D# rows: Deferred, naming the entity that must answer it in Notes. Upstream deferred items carried into this review (e.g., `REV-001 D1`): Answered, Open (name the G#/B# raised for it), or Deferred (name the new D#). -->
+<!-- B#, G# and S# rows: Open, Fixed, Accepted, Postponed, or Won't Fix. D# rows: Deferred, naming the entity that must answer it in Notes. Upstream deferred items carried into this review (e.g., `REV-001 D1`): Answered, Open (name the G#/B# raised for it; change to Answered once it is Fixed), or Deferred (name the new D#). -->
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
 | B1 | Open | |
-| D1 | Deferred | `DOM` (e.g., "Invoice domain model") |
+| D1 | Deferred | `STR` (e.g., "Create invoice story") |

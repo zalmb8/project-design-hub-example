@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from new_entity import render_template
 from validate import parse_frontmatter
 
-schema = json.loads((ROOT / ".hub" / "schema.json").read_text())
+schema = json.loads((ROOT / ".hub" / "schema.json").read_text(encoding="utf-8"))
 validator = Draft202012Validator(schema)
 SCHEMA_TYPES = {t["type"] for t in schema["x-hub"]["types"].values()}
 
@@ -41,7 +41,7 @@ def parse_rendered(text, tmpdir):
 
 def check(path, tmpdir):
     problems = []
-    template = path.read_text()
+    template = path.read_text(encoding="utf-8")
     for n, line in enumerate(template.splitlines(), 1):
         if line != line.rstrip():
             problems.append(f"line {n}: trailing whitespace")
@@ -77,7 +77,7 @@ failed = 0
 covered = set()
 with tempfile.TemporaryDirectory() as tmpdir:
     for path in templates:
-        m = re.search(r"^type:\s*([a-z]{3})\b", path.read_text(), re.MULTILINE)
+        m = re.search(r"^type:\s*([a-z]{3})\b", path.read_text(encoding="utf-8"), re.MULTILINE)
         if m:
             covered.add(m.group(1))
         problems = check(path, tmpdir)
@@ -91,10 +91,14 @@ for t in missing:
 
 
 def review_contract_problems():
-    """The REV template and the advisory-review skill must agree on the altitude filter (issue #9)."""
+    """The REV template and the advisory-review skill must agree on the altitude filter (issue #9).
+
+    Checks structural anchors only (headings, IDs, table rows), so copyedits to the prose do not
+    break CI while a template or skill without the Deferred to Lower Altitude contract still fails.
+    """
     problems = []
-    review = (ROOT / ".hub" / "templates" / "review.md").read_text()
-    skill = (ROOT / "skills" / "advisory-review.md").read_text()
+    review = (ROOT / ".hub" / "templates" / "review.md").read_text(encoding="utf-8")
+    skill = (ROOT / "skills" / "advisory-review.md").read_text(encoding="utf-8")
 
     headings = re.findall(r"^## (.+)$", review, re.MULTILINE)
     expected = ["Review Summary", "Blockers (Must Fix)", "Gaps & Inconsistencies", "Suggestions (Non-Blocking)",
@@ -102,39 +106,33 @@ def review_contract_problems():
     if headings != expected:
         problems.append(f"review.md sections are {headings}, expected {expected}")
 
-    def section(name):
-        m = re.search(rf"^## {re.escape(name)}\n(.*?)(?=^## |\Z)", review, re.MULTILINE | re.DOTALL)
+    def section(text, heading):
+        m = re.search(rf"^{re.escape(heading)}\n(.*?)(?=^#{{2,3}} |\Z)", text, re.MULTILINE | re.DOTALL)
         return m.group(1) if m else ""
 
-    gaps = section("Gaps & Inconsistencies")
-    if "AT THIS ALTITUDE" not in gaps or "Altitude Filter" not in gaps:
-        problems.append("review.md Gaps comment is not scoped to findings resolved at this altitude")
-    deferred = section("Deferred to Lower Altitude")
-    if "- **[D1]**" not in deferred:
-        problems.append("review.md Deferred to Lower Altitude has no [D1] placeholder")
-    if "never affect the verdict" not in deferred:
-        problems.append("review.md Deferred comment does not say deferred items never affect the verdict")
-    log = section("Resolution Log")
-    if not re.search(r"^\| D1 \| Deferred \| .*`DOM`", log, re.MULTILINE):
-        problems.append("review.md Resolution Log has no `D1 | Deferred | <entity>` example row")
-    if "D# rows: Deferred" not in log:
-        problems.append("review.md Resolution Log comment does not reserve status Deferred for D# rows")
+    if "Altitude Filter" not in section(review, "## Gaps & Inconsistencies"):
+        problems.append("review.md Gaps comment does not point at the skill's Altitude Filter")
+    if not re.search(r"^- \*\*\[D1\]\*\* .*→ `[A-Z]{3}", section(review, "## Deferred to Lower Altitude"),
+                     re.MULTILINE):
+        problems.append("review.md Deferred to Lower Altitude has no `[D1] ... → <TYPE>` placeholder")
+    if not re.search(r"^\| D1 \| Deferred \| `[A-Z]{3}", section(review, "## Resolution Log"), re.MULTILINE):
+        problems.append("review.md Resolution Log has no `D1 | Deferred | <entity>` row")
 
-    for needle, why in [
-        ("### Altitude Filter for Findings", "Step 2 has no Altitude Filter for Findings subsection"),
-        ("**Deferred to Lower Altitude**", "skill never names the Deferred to Lower Altitude section"),
-        ("Open questions **owned by this altitude** are tracked as `QST` entities",
-         "Unresolved ambiguity rule is not limited to questions owned by this altitude"),
-        ("`[D#]` items never count toward `changes_requested`", "Step 3 does not exclude [D#] items from the verdict"),
-        ("Also load the `resolved` `REV`s that affect the target's `parent`",
-         "Step 1 does not carry deferred items forward from upstream reviews"),
-        ("give every `D#` row the status `Deferred`", "Step 4 does not match the template's D# Resolution Log rows"),
-    ]:
-        if needle not in skill:
-            problems.append(f"advisory-review.md: {why}")
+    if not section(skill, "### Altitude Filter for Findings"):
+        problems.append("advisory-review.md: Step 2 has no `### Altitude Filter for Findings` subsection")
     for altitude in ("foundation", "context", "logical", "execution"):
-        if not re.search(rf"^\| `{altitude}` \|", skill, re.MULTILINE):
+        if not re.search(rf"^\| `{altitude}` \|", section(skill, "### Altitude Filter for Findings"), re.MULTILINE):
             problems.append(f"advisory-review.md: Altitude Filter table has no `{altitude}` row")
+    for heading, anchor, why in [
+        ("## Step 1: Load Scoped Context", "[D#]", "Step 1 does not carry [D#] items forward"),
+        ("## Step 3: Determine Verdict & Lifecycle Status", "[D#]", "Step 3 does not address [D#] items"),
+        ("## Step 4: Scaffold & Write the Review", "Deferred to Lower Altitude", "Step 4 omits the Deferred section"),
+    ]:
+        if anchor not in section(skill, heading):
+            problems.append(f"advisory-review.md: {why}")
+    if not re.search(r"^\s*\| `D#` \| `Deferred`", section(skill, "## Step 4: Scaffold & Write the Review"),
+                     re.MULTILINE):
+        problems.append("advisory-review.md: Step 4 Resolution Log statuses have no `D#` | `Deferred` row")
     return problems
 
 

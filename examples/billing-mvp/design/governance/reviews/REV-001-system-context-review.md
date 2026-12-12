@@ -6,7 +6,7 @@ altitude: context
 status: resolved
 verdict: approved
 owner: "@zalmb8"
-updated: 2026-12-04
+updated: 2026-12-12
 links:
   affects: [SYS-001]
 ---
@@ -27,7 +27,7 @@ links:
 - **[S1]** Add `ACT` entities once a second actor type (for example, a tenant administrator) appears.
 
 ## Deferred to Lower Altitude
-- **[D1]** Can a `paid` invoice still be voided (for example, after a refund)? This is a state transition, not a boundary or actor question, so `SYS-001` should not answer it. → `DOM` (Invoice domain model)
+- **[D1]** When a request body carries a `tenant_id`, is the request rejected or is the field ignored? The trust boundary itself is settled here (the glossary takes the tenant only from verified credentials); how the API treats the stray field is interface semantics, so `SYS-001` should not answer it. → `CTR` (Invoices API contract)
 
 ## Resolution Log
 | Finding | Status | Notes / Linked QST or ADR |
@@ -36,4 +36,4 @@ links:
 | G1 | Fixed | Lower-altitude IDs removed; prose now points to the conceptual domain model. |
 | G2 | Fixed | `governed_by: [NFR-001]` added. |
 | S1 | Postponed | Revisit when a new actor is introduced. |
-| D1 | Deferred | `DOM` (Invoice domain model) |
+| D1 | Deferred | `CTR` (Invoices API contract) |
