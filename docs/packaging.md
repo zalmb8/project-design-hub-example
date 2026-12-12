@@ -10,7 +10,7 @@ Downstream project design hubs stay ultra-thin: they hold only their own `design
 
 ### Prerequisite: Cut a Framework Release Tag (Once)
 
-Before installing from a pinned tag (such as `@v0.1.0`), make sure the framework repository has that annotated tag pushed to GitHub:
+Before installing from a pinned tag (such as `@v0.1.0`), make sure the framework repository has that annotated tag pushed to GitHub (see [docs/releasing.md](releasing.md) for the enforced release workflow using `make release-prepare`, `make release-tag`, and `.github/workflows/release.yml`):
 
 ```bash
 git tag -a v0.1.0 -m "v0.1.0: Initial packaged design-hub framework" && git push origin v0.1.0

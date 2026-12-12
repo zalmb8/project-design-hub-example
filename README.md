@@ -120,7 +120,7 @@ Copy-paste these steps to go from zero to a governed GitHub design hub repositor
    design-hub github-setup
    ```
 
-Independent hubs can optionally add `.hub/project.yaml` to map short repo aliases to external code repositories (`design-hub validate` validates it against the bundled `.hub/project.schema.json` automatically), and run `design-hub sync` after bumping the framework tag to upgrade framework-managed docs (`AGENTS.md`, PR template, `skills/`, etc.); entity templates come from the installed package, and `sync` notes any local `.hub/templates/` override that has drifted from them (`--templates` refreshes those overrides, and `--strict-templates` makes drift fail the check). See [docs/packaging.md](docs/packaging.md) for the full installation, `.hub/project.yaml`, CLI, reusable workflow, and upgrade guide.
+Independent hubs can optionally add `.hub/project.yaml` to map short repo aliases to external code repositories (`design-hub validate` validates it against the bundled `.hub/project.schema.json` automatically), and run `design-hub sync` after bumping the framework tag to upgrade framework-managed docs (`AGENTS.md`, PR template, `skills/`, etc.); entity templates come from the installed package, and `sync` notes any local `.hub/templates/` override that has drifted from them (`--templates` refreshes those overrides, and `--strict-templates` makes drift fail the check). See [docs/packaging.md](docs/packaging.md) for the full installation, `.hub/project.yaml`, CLI, reusable workflow, and upgrade guide, and [docs/releasing.md](docs/releasing.md) for the enforced framework release workflow.
 
 ## Parallel Branches
 

@@ -33,6 +33,7 @@ jobs:
           config: .markdownlint.json
           globs: |
             *.md
+            docs/**/*.md
             design/**/*.md
             examples/**/*.md
             skills/**/*.md
