@@ -21,6 +21,17 @@ Rather than relying on manual double-checking, the release guards are enforced i
 
 ---
 
+## When to Release
+
+Do **not** cut a release on every merge to `main`. Downstream hubs pin explicit tags (`@v0.2.0`) in `requirements-hub.txt` and `.github/workflows/validate.yml`, so only release when `main` contains changes that affect downstream consumers:
+
+- **Cut a release when `main` changes any packaged or reusable surface:**
+  - `src/design_hub/` (CLI commands, validation, indexing, sync, init, GitHub setup)
+  - `.hub/schema.json`, `.hub/project.schema.json`, or `.hub/templates/`
+  - Framework-managed files synced by `design-hub sync` (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.markdownlint.json`, `.github/PULL_REQUEST_TEMPLATE.md`, `skills/*.md`)
+  - `.github/workflows/validate-hub.yml` (reusable CI workflow)
+- **Skip a release for framework-repo-only changes:** internal tests (`tests/`), maintainer scripts (`scripts/release.py`), root `Makefile`, `.github/workflows/validate.yml` or `release.yml`, `docs/`, `README.md`, or `examples/billing-mvp/`. Let those sit on `main` until the next consumer-facing release.
+
 ## Versioning Policy (SemVer)
 
 - **Patch (`0.x.Y`):** Bug fixes, doc/template typo fixes, or internal refactors with no new CLI flags or breaking workflow changes.
