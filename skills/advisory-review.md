@@ -22,7 +22,12 @@ Follow `AGENTS.md` Section 3—do not scan the whole repository.
    - **If `context` (`SYS`, `ACT`, `EXT`, `FLW`):** Load `design/01-context/system-context.md` and `conceptual-domain.md`.
    - **If `logical` (`CMP`, `CTR`, `DOM`):** Load the target's `parent`, linked `CTR`/`DOM`/`EXT` files, any `accepted` `ADR`s in `governed_by`, and `.hub/project.yaml` (if present) when reviewing a `CMP`.
    - **If `execution` (`EPC`, `STR`, `VER`):** Load the parent `EPC`, all `implements` targets (`CMP`, `CTR`, `DOM`), `governed_by` (`NFR`, `ADR`), `verified_by` (`VER`), and `.hub/project.yaml` (if present).
-5. Check `INDEX.md` reverse links (`affected_by`) for any prior `REV`, open `QST`, or `RFC` targeting this entity. Also load the `resolved` `REV`s that affect the target's `parent` (for `logical` targets, also those affecting `SYS-001`; for `execution` targets, also those affecting the `implements` targets). Collect each **Deferred to Lower Altitude** item (`[D#]`) assigned to the target's ID, or to the target's entity type *and* within this entity's scope, so deferred questions reach the altitude that owns them instead of being lost. Skip items clearly scoped to a sibling entity (for example, a `DOM`-typed item about another aggregate) and items another resolved `REV` already logs as `Answered`. Step 4 records each one in the new review as answered or still open.
+5. Check `INDEX.md` reverse links (`affected_by`) for any prior `REV`, open `QST`, or `RFC` targeting this entity. Then load the `resolved` upstream `REV`s that may hold deferred items for it (find them by `type`, `altitude`, `status`, and `affects` in `.hub/graph.json` or `INDEX.md`):
+   - **`context` target:** every `resolved` `foundation`-altitude `REV`, including those affecting its `governed_by` `NFR`s.
+   - **`logical` target:** those affecting its `parent`, plus every `resolved` `context`-altitude `REV` (on `SYS-001`, `ACT`, `EXT`, or `FLW`).
+   - **`execution` target:** those affecting its parent `EPC` and its `implements` targets (`CMP`, `CTR`, `DOM`). A `VER` has no `implements` link, so for a `VER` load those affecting the parent `EPC`'s `implements` targets and any entity that links to the `VER` via `verified_by`.
+
+   Collect each **Deferred to Lower Altitude** item (`[D#]`) assigned to the target's ID, or to the target's entity type *and* within this entity's scope, so deferred questions reach the altitude that owns them instead of being lost. Skip items clearly scoped to a sibling entity (for example, a `DOM`-typed item about another aggregate) and items another resolved `REV` already logs as `Answered`. Step 4 records each one in the new review as answered or still open.
 
 ## Step 2: Evaluate Against the Altitude Rubric
 
@@ -55,6 +60,7 @@ The rubric above says what a *document* at each altitude should contain. Apply t
 
 - **Keep** the finding at the target's altitude if its answer falls in that altitude's *belongs here* column, or if it flags a contradiction with a document at this altitude or above.
 - **Defer** it only when the altitude that owns the answer is **strictly below** the target's altitude. Record it under **Deferred to Lower Altitude** (`[D#]`) instead of Blockers, Gaps, or Suggestions, naming the entity type (and ID, if known; prefer the ID) that must answer it. Do **not** propose an answer for it, and do not ask the author to write one into the target document.
+- **Defer one hop at a time.** A `[D#]` names an entity at the **immediately lower** altitude (`foundation` → `context`, `context` → `logical`, `logical` → `execution`), even when the final answer lies further down. That entity's review answers it or passes it on as its own `[D#]` (Step 4), so no deferred item skips a review. For example, a UI detail or test case raised in a `context` review is deferred to the owning `CMP`, `CTR`, or `DOM`, not straight to a `STR` or `VER`.
 - **Escalate** it when a higher altitude owns the answer (see **Unresolved ambiguity** above).
 
 | Target altitude | Typical findings that belong here | Typical findings to defer |
@@ -71,7 +77,7 @@ The rubric above says what a *document* at each altitude should contain. Apply t
 - **A measurable guardrail** (an `NFR` threshold) or the meaning of a **glossary** term;
 - **A contradiction** between documents at this altitude or above.
 
-In a `foundation` or `context` review, a data invariant, state transition, validation rule, UI behavior, ordering/precedence between settings, or interface/query semantics belongs to a lower altitude (`DOM`, `CTR`, `CMP`, or `STR`) and is deferred.
+A data invariant, state transition, validation rule, UI behavior, ordering/precedence between settings, or interface/query semantics belongs to a lower altitude. In a `context` review, defer it to the owning `CMP`, `CTR`, or `DOM`. In a `foundation` review, defer it to the context entity (`SYS-001`, `ACT`, `EXT`, or `FLW`) whose behavior it describes.
 
 For example, a `context` review of a catalog keeps "a guest deletes their own review: which flow step handles it?" (an actor capability already granted in an `ACT`) and "deleting a cocktail: what happens to its guest reviews?" (a destructive action that removes another actor's content) as Gaps. It defers "a hero photo is deleted while other photos remain: is another one promoted?" to a `DOM` invariant and "how does brand-name search match?" to a `CTR` behavior.
 

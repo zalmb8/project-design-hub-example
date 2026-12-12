@@ -307,6 +307,8 @@ def main() -> int:
                     "$(DESIGN_HUB) renumber",
                     "$(DESIGN_HUB) check-diff",
                     "$(DESIGN_HUB) sync",
+                    "--templates",
+                    "--strict-templates",
                     "$(DESIGN_HUB) github-setup",
                     ".github/PULL_REQUEST_TEMPLATE.md",
                 )
@@ -705,8 +707,77 @@ def main() -> int:
                 unread_chk.stdout + unread_chk.stderr,
             )
 
+        # Opt-in template flags: --strict-templates / --templates enforce or refresh existing overrides only.
+        tpl_dir = hub / ".hub" / "templates"
+        tpl_before = snapshot_paths(hub, [".hub/templates"])
+        strict_chk = run_cli("sync", "--root", str(hub), "--check", "--strict-templates")
+        tpl_chk = run_cli("sync", "--root", str(hub), "--check", "--templates")
+        tpl_dry = run_cli("sync", "--root", str(hub), "--dry-run", "--templates")
+        strict_plain = run_cli("sync", "--root", str(hub), "--strict-templates")
+        default_chk = run_cli("sync", "--root", str(hub), "--check")
+        check(
+            "design-hub sync --check without template flags keeps drift a non-fatal NOTE (exit 0)",
+            default_chk.returncode == 0 and "NOTE: 2 local template override(s)" in default_chk.stderr
+            and "ERROR" not in default_chk.stderr,
+            default_chk.stdout + default_chk.stderr,
+        )
+        check(
+            "design-hub sync --check --strict-templates exits 1 on drifted overrides without writing",
+            strict_chk.returncode == 1
+            and "ERROR: 2 local template override(s)" in strict_chk.stderr
+            and ".hub/templates/review.md" in strict_chk.stderr
+            and ".hub/templates/component.md" in strict_chk.stderr,
+            strict_chk.stdout + strict_chk.stderr,
+        )
+        check(
+            "design-hub sync --check --templates exits 1 on drifted overrides without writing",
+            tpl_chk.returncode == 1 and "ERROR: 2 local template override(s)" in tpl_chk.stderr,
+            tpl_chk.stdout + tpl_chk.stderr,
+        )
+        check(
+            "design-hub sync --dry-run --templates previews refreshes without writing",
+            tpl_dry.returncode == 0
+            and "Would refresh .hub/templates/review.md" in tpl_dry.stdout
+            and "Would refresh .hub/templates/component.md" in tpl_dry.stdout,
+            tpl_dry.stdout + tpl_dry.stderr,
+        )
+        check(
+            "design-hub sync --strict-templates (no --templates) exits 1 on drift without touching overrides",
+            strict_plain.returncode == 1 and "ERROR: 2 local template override(s)" in strict_plain.stderr,
+            strict_plain.stdout + strict_plain.stderr,
+        )
+        check("template flags in check/dry-run/strict modes never modify .hub/templates/",
+              snapshot_paths(hub, [".hub/templates"]) == tpl_before)
+
+        tpl_names_before = sorted(p.name for p in tpl_dir.iterdir())
+        refresh = run_cli("sync", "--root", str(hub), "--templates")
+        strict_after = run_cli("sync", "--root", str(hub), "--check", "--strict-templates")
+        check(
+            "design-hub sync --templates refreshes existing drifted overrides in place and creates no new templates",
+            refresh.returncode == 0
+            and "Refreshed .hub/templates/review.md" in refresh.stdout
+            and "Refreshed .hub/templates/component.md" in refresh.stdout
+            and same_tpl.read_bytes() == read_asset_bytes(".hub/templates/review.md")
+            and override_tpl.read_bytes() == read_asset_bytes(".hub/templates/component.md")
+            and sorted(p.name for p in tpl_dir.iterdir()) == tpl_names_before
+            and strict_after.returncode == 0
+            and "NOTE:" not in strict_after.stderr,
+            refresh.stdout + refresh.stderr + strict_after.stdout + strict_after.stderr,
+        )
+
         same_tpl.unlink()
         override_tpl.unlink()
+        tpl_dir.rmdir()
+        thin_refresh = run_cli("sync", "--root", str(hub), "--templates")
+        thin_strict = run_cli("sync", "--root", str(hub), "--check", "--strict-templates")
+        check(
+            "design-hub sync --templates / --strict-templates on a thin hub create nothing and pass",
+            thin_refresh.returncode == 0
+            and "OK: No local template overrides needed refreshing." in thin_refresh.stdout
+            and thin_strict.returncode == 0
+            and not tpl_dir.exists(),
+            thin_refresh.stdout + thin_refresh.stderr + thin_strict.stdout + thin_strict.stderr,
+        )
         clean_chk = run_cli("sync", "--root", str(hub), "--check")
         check(
             "design-hub sync reports no drift once local template overrides are removed",
@@ -733,9 +804,11 @@ def main() -> int:
             bundled_listing = list_template_assets()
             # Drift is measured against the active bundled copy: change it and an exact local copy drifts.
             (fake_assets / ".hub" / "templates" / "review.md").write_text("# newer bundled review\n", encoding="utf-8")
+            (hub / ".hub" / "templates").mkdir(parents=True, exist_ok=True)
             (hub / ".hub" / "templates" / "review.md").write_bytes((ROOT / ".hub" / "templates" / "review.md").read_bytes())
             bundled_drift = template_override_drift(hub)
             (hub / ".hub" / "templates" / "review.md").unlink()
+            (hub / ".hub" / "templates").rmdir()
             assets_mod._bundled_assets_root = lambda: None
             assets_mod._repo_checkout_root = lambda: fake_checkout
             checkout_listing = list_template_assets()

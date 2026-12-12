@@ -30,7 +30,7 @@ links:
 - **[S1]**
 
 ## Deferred to Lower Altitude
-<!-- Valid questions whose answer belongs to an entity at a STRICTLY LOWER altitude than this review (from `foundation` or `context`: `DOM`, `CTR`, `CMP`, `STR`; from `logical`: `STR`, `VER`). Name the entity type, or its ID when known, that must answer each one, and do not propose an answer here. These never affect the verdict. If nothing is deferred, delete this section and the `D1` row in the Resolution Log. -->
+<!-- Valid questions whose answer belongs to a lower altitude. Defer each one a single hop, to an entity at the IMMEDIATELY LOWER altitude (from `foundation`: `SYS`, `ACT`, `EXT`, `FLW`; from `context`: `CMP`, `CTR`, `DOM`; from `logical`: `EPC`, `STR`, `VER`), which answers it or defers it again. Name the entity type, or its ID when known, and do not propose an answer here. These never affect the verdict. If nothing is deferred, delete this section and the `D1` row in the Resolution Log. -->
 - **[D1]** _question_ → `STR` (e.g., "Create invoice story")
 
 ## Resolution Log

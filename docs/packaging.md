@@ -147,7 +147,7 @@ design-hub index [--root PATH] [--schema PATH] [--check]
 design-hub new --type cmp --title "Billing Service" --owner @team --parent SYS-001
 design-hub renumber --old CMP-002 --new CMP-003 [--dry-run]
 design-hub check-diff [--base main] [--working-tree] [--allow-approved-edit]
-design-hub sync [--root PATH] [--check] [--dry-run]
+design-hub sync [--root PATH] [--check] [--dry-run] [--templates] [--strict-templates]
 design-hub github-setup [--repo OWNER/REPO] [--root PATH] [--team] [--check-context NAME] [--allow-label NAME] [--ruleset-name NAME] [--dry-run] [--json]
 ```
 
@@ -155,7 +155,17 @@ design-hub github-setup [--repo OWNER/REPO] [--root PATH] [--team] [--check-cont
 
 If a project hub needs custom templates or schema extensions, place `.hub/templates/<template>.md`, `.hub/schema.json`, or `.hub/project.schema.json` in the hub root (bundled assets—including `.hub/project.schema.json` and `.hub/templates/project.yaml`—resolve from `--root/.hub/` first and fall back to the package assets when absent). When `--schema PATH` is passed to `validate` or `index`, that schema is used directly (and `validate` checks for `project.schema.json` beside `PATH` before falling back to `--root/.hub/` and the bundled asset).
 
-A local template override is the hub's own copy: framework upgrades no longer reach it, and `design-hub sync` never overwrites it. Instead, every `design-hub sync` run (including `--check` and `--dry-run`) prints a `NOTE` to stderr listing each `.hub/templates/` file that differs from the template bundled with the installed `design-hub` version. The note never changes the exit code. Merge the bundled changes into the override by hand, or delete the override to fall back to the bundled template.
+A local template override is the hub's own copy: framework upgrades no longer reach it, and by default `design-hub sync` never overwrites it. Instead, every `design-hub sync` run (including `--check` and `--dry-run`) prints a `NOTE` to stderr listing each `.hub/templates/` file that differs from the template bundled with the installed `design-hub` version (line-ending differences are ignored). By default the note never changes the exit code. Two opt-in flags change that:
+
+| Command | Effect on drifted local overrides | Exit code on template drift |
+| :--- | :--- | :--- |
+| `design-hub sync` / `design-hub sync --check` | `NOTE` on stderr only | `0` |
+| `design-hub sync --templates` | Overwrites each **existing** drifted override with the bundled template and prints `Refreshed <path>`. It never creates `.hub/templates/` or adds templates a hub does not already override. | `0` |
+| `design-hub sync --dry-run --templates` | Prints `Would refresh <path>`; writes nothing | `0` |
+| `design-hub sync --check --templates` | Writes nothing; reports drift as `ERROR` | `1` |
+| `design-hub sync --strict-templates` (with or without `--check`) | Writes nothing to templates; reports drift as `ERROR`. Use it in CI to keep overrides fresh. | `1` |
+
+`--templates` replaces your customizations, so run it only when the override was an unmodified copy, or merge your changes back afterwards. Otherwise merge the bundled changes by hand, or delete the override to fall back to the bundled template. Thin hubs can pass the same flags through `make sync TEMPLATES=1` or `make sync CHECK=1 STRICT_TEMPLATES=1`.
 
 ---
 
@@ -211,7 +221,7 @@ Entity templates (`.hub/templates/*.md`, such as the `REV` template `review.md`)
 | Hub layout | How it gets new templates |
 | :--- | :--- |
 | Thin hub (no `.hub/templates/`) | Automatically. `design-hub new` reads the templates bundled with the installed package, so bumping the pinned tag (step 1) and running `pip install --upgrade -r requirements-hub.txt` is the whole upgrade. |
-| Hub with local overrides in `.hub/templates/` | Manually, per override. `design-hub sync` lists each override that differs from the bundled template (see [Optional Local Overrides](#optional-local-overrides)); merge the changes or delete the override. |
-| Hub cloned or copied from a framework checkout, with a full, unmodified `.hub/templates/` | Delete `.hub/templates/` (or just the files you never changed). The hub then uses the bundled templates, picks up future template changes automatically, and `sync` stops printing the drift `NOTE`. |
+| Hub with local overrides in `.hub/templates/` | Per override. `design-hub sync` lists each override that differs from the bundled template (see [Optional Local Overrides](#optional-local-overrides)). Merge the changes by hand, run `design-hub sync --templates` to replace the drifted overrides with the bundled templates, or delete an override. Add `--strict-templates` to the CI check to fail on drift. |
+| Hub cloned or copied from a framework checkout, with a full, unmodified `.hub/templates/` | Delete `.hub/templates/` (or just the files you never changed). The hub then uses the bundled templates, picks up future template changes automatically, and `sync` stops printing the drift `NOTE`. To keep the local copies instead, run `design-hub sync --templates` after each upgrade. |
 
 Skills (`skills/*.md`) are managed files, so `design-hub sync` rewrites them. A skill and the template it fills (for example, `skills/advisory-review.md` and `review.md`) change together in one framework release, so upgrade the package and run `sync` together.

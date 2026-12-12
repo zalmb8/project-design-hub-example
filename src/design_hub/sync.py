@@ -113,56 +113,80 @@ def template_override_drift(root: Path) -> tuple[list[str], list[tuple[str, str]
     return drifted, unreadable
 
 
-def _report_template_drift(root: Path) -> None:
+def _sync_templates(root: Path, *, refresh: bool, dry_run: bool, strict: bool) -> bool:
+    """Report, refresh, or enforce local `.hub/templates/` overrides. Returns False on a template error.
+
+    - `refresh` (`--templates` without `--check`): rewrite each *existing* drifted override with its
+      bundled template (or print what would change under `--dry-run`). Never creates templates.
+    - `strict` (`--strict-templates`, or `--templates`): drift that this run does not refresh, and
+      overrides that cannot be read, are errors.
+    - Otherwise drift is a non-fatal NOTE.
+    """
     try:
         drifted, unreadable = template_override_drift(root)
     except OSError as exc:
-        print(f"WARNING: could not compare local .hub/templates/ overrides: {exc}", file=sys.stderr)
-        return
+        print(f"{'ERROR' if strict else 'WARNING'}: could not compare local .hub/templates/ overrides: {exc}",
+              file=sys.stderr)
+        return not strict
+    ok = True
     for rel, error in unreadable:
-        print(f"WARNING: could not compare local template override {rel}: {error}", file=sys.stderr)
+        print(f"{'ERROR' if strict else 'WARNING'}: could not compare local template override {rel}: {error}",
+              file=sys.stderr)
+        ok = ok and not strict
+
+    if refresh:
+        for rel in drifted:
+            if dry_run:
+                print(f"Would refresh {rel}")
+                continue
+            try:
+                (root / rel).write_bytes(read_asset_bytes(rel))
+            except OSError as exc:
+                print(f"ERROR: could not refresh {rel}: {exc}", file=sys.stderr)
+                ok = False
+                continue
+            print(f"Refreshed {rel}")
+        if not drifted and not unreadable:
+            print("OK: No local template overrides needed refreshing.")
+        return ok
+
     if not drifted:
-        return
+        return ok
+    if strict:
+        print(
+            f"ERROR: {len(drifted)} local template override(s) differ from the templates bundled with "
+            f"design-hub {__version__}:",
+            file=sys.stderr,
+        )
+        for rel in drifted:
+            print(f"  - {rel}", file=sys.stderr)
+        print(
+            "Run 'design-hub sync --templates' to refresh them, merge the bundled changes by hand, "
+            "or delete an override to use the bundled template.",
+            file=sys.stderr,
+        )
+        return False
     print(
         f"NOTE: {len(drifted)} local template override(s) differ from the templates bundled with "
-        f"design-hub {__version__}. 'design-hub sync' never overwrites them:",
+        f"design-hub {__version__}. 'design-hub sync' does not overwrite them without --templates:",
         file=sys.stderr,
     )
     for rel in drifted:
         print(f"  - {rel}", file=sys.stderr)
     print(
-        "Merge the bundled changes into each override, or delete it to use the bundled template.",
+        "Merge the bundled changes into each override, run 'design-hub sync --templates' to replace them, "
+        "or delete an override to use the bundled template.",
         file=sys.stderr,
     )
+    return ok
 
 
-def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> int:
-    root_default = default_root if default_root is not None else Path.cwd()
-    parser = argparse.ArgumentParser(
-        description="Update framework-managed docs (AGENTS.md, CLAUDE.md, CONTRIBUTING.md, "
-        ".markdownlint.json, .github/PULL_REQUEST_TEMPLATE.md, skills/*.md) to match the installed design-hub package. "
-        "Entity templates are read from the package unless the hub overrides them in .hub/templates/; "
-        "sync never overwrites an override but reports any that differ from the bundled template."
-    )
-    parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
-    parser.add_argument("--check", action="store_true", help="Exit non-zero if any managed file is out of sync.")
-    parser.add_argument("--dry-run", action="store_true", help="Print planned changes without modifying files.")
-    args = parser.parse_args(argv)
-
-    root = args.root.resolve()
-    try:
-        changes = plan_sync(root)
-    except (OSError, RuntimeError, TypeError, ValueError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-
-    _report_template_drift(root)
-
+def _sync_managed(root: Path, changes: list[tuple[str, str, bytes]], *, check: bool, dry_run: bool) -> int:
     if not changes:
         print(f"OK: Framework-managed files are in sync (design-hub {__version__}).")
         return 0
 
-    if args.check:
+    if check:
         print(
             f"ERROR: {len(changes)} framework-managed file(s) out of sync with design-hub {__version__}:",
             file=sys.stderr,
@@ -172,7 +196,7 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
         print("Run 'design-hub sync' to update framework-managed files.", file=sys.stderr)
         return 1
 
-    if args.dry_run:
+    if dry_run:
         for rel, action, _ in changes:
             print(f"Would {action} {rel}")
         return 0
@@ -186,3 +210,46 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
 
     print(f"Synced {len(changes)} file(s) to design-hub {__version__}.")
     return 0
+
+
+def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> int:
+    root_default = default_root if default_root is not None else Path.cwd()
+    parser = argparse.ArgumentParser(
+        description="Update framework-managed docs (AGENTS.md, CLAUDE.md, CONTRIBUTING.md, "
+        ".markdownlint.json, .github/PULL_REQUEST_TEMPLATE.md, skills/*.md) to match the installed design-hub package. "
+        "Entity templates are read from the package unless the hub overrides them in .hub/templates/. "
+        "By default sync never overwrites an override and only notes any that differ from the bundled template; "
+        "--templates refreshes them and --strict-templates turns the note into an error."
+    )
+    parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
+    parser.add_argument("--check", action="store_true", help="Exit non-zero if any managed file is out of sync.")
+    parser.add_argument("--dry-run", action="store_true", help="Print planned changes without modifying files.")
+    parser.add_argument(
+        "--templates",
+        action="store_true",
+        help="Also overwrite existing local .hub/templates/ overrides that differ from the bundled templates "
+        "(never creates new template files). With --check, report drifted overrides as errors instead.",
+    )
+    parser.add_argument(
+        "--strict-templates",
+        action="store_true",
+        help="Treat local .hub/templates/ overrides that differ from the bundled templates as errors (exit 1) "
+        "unless this run refreshes them with --templates.",
+    )
+    args = parser.parse_args(argv)
+
+    root = args.root.resolve()
+    try:
+        changes = plan_sync(root)
+    except (OSError, RuntimeError, TypeError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    templates_ok = _sync_templates(
+        root,
+        refresh=args.templates and not args.check,
+        dry_run=args.dry_run,
+        strict=args.strict_templates or args.templates,
+    )
+    rc = _sync_managed(root, changes, check=args.check, dry_run=args.dry_run)
+    return rc if rc else (0 if templates_ok else 1)

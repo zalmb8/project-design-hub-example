@@ -133,6 +133,17 @@ def review_contract_problems():
     if not re.search(r"^\s*\| `D#` \| `Deferred`", section(skill, "## Step 4: Scaffold & Write the Review"),
                      re.MULTILINE):
         problems.append("advisory-review.md: Step 4 Resolution Log statuses have no `D#` | `Deferred` row")
+    step1 = section(skill, "## Step 1: Load Scoped Context")
+    for altitude in ("context", "logical", "execution"):
+        if f"**`{altitude}` target:**" not in step1:
+            problems.append(f"advisory-review.md: Step 1 has no upstream-REV lookup for a `{altitude}` target")
+    if "immediately lower" not in section(skill, "### Altitude Filter for Findings"):
+        problems.append("advisory-review.md: Altitude Filter has no one-hop (immediately lower altitude) rule")
+
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    agents_review = agents[agents.find("**When running an Advisory Review"):agents.find("## 4.")]
+    if "[D#]" not in agents_review or "`logical` target" not in agents_review:
+        problems.append("AGENTS.md §3 step 4 does not describe carrying [D#] items forward by target altitude")
     return problems
 
 
