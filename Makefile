@@ -2,11 +2,11 @@
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 # Markdown linted by `make lint`; the same globs as the markdownlint step in .github/workflows/validate.yml.
-MD_GLOBS := "*.md" "design/**/*.md" "examples/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md" ".github/PULL_REQUEST_TEMPLATE.md"
+MD_GLOBS := "*.md" "docs/**/*.md" "design/**/*.md" "examples/**/*.md" "skills/**/*.md" ".hub/templates/**/*.md" ".github/PULL_REQUEST_TEMPLATE.md"
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup validate validate-strict index test lint check check-diff new renumber
+.PHONY: help setup validate validate-strict index test lint check check-diff new renumber release-prepare release-tag
 
 help: ## Show this summary of targets and variables
 	@echo 'Project Design Hub: make targets'
@@ -18,6 +18,8 @@ help: ## Show this summary of targets and variables
 	@echo '                       [TARGET=CMP-001] [IMPLEMENTS=CMP-004,CTR-002] [ALTITUDE=context]'
 	@echo '  make renumber        OLD=CMP-002 NEW=CMP-003 [DRY_RUN=1]'
 	@echo '  make check-diff      [BASE=main] [ALLOW=1]   (ALLOW=1 passes --allow-approved-edit)'
+	@echo '  make release-prepare VERSION=0.3.0 [DRY_RUN=1]'
+	@echo '  make release-tag     VERSION=0.3.0 [MESSAGE="..."] [DRY_RUN=1]'
 	@echo '  PYTHON=...           interpreter to use (default: .venv/bin/python, else python3)'
 
 setup: ## Create .venv and install dev dependencies (hash-pinned lock on Python 3.12+)
@@ -40,7 +42,7 @@ validate-strict: ## Validate and treat every warning as an error
 index: ## Regenerate INDEX.md and .hub/graph.json
 	$(PYTHON) scripts/build_index.py
 
-test: ## Run all eight test suites
+test: ## Run all nine test suites
 	$(PYTHON) tests/test_schema.py
 	$(PYTHON) tests/test_templates.py
 	$(PYTHON) tests/test_validate.py
@@ -49,12 +51,13 @@ test: ## Run all eight test suites
 	$(PYTHON) tests/test_check_diff.py
 	$(PYTHON) tests/test_project_repos.py
 	$(PYTHON) tests/test_cli.py
+	$(PYTHON) tests/test_release.py
 
 # Fallback when markdownlint-cli2 is not installed: checks only MD009 (trailing spaces) and
 # MD047 (file ends with one newline) over the same files CI lints.
 define LINT_FALLBACK
 import glob, sys
-globs = ["*.md", "design/**/*.md", "examples/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]
+globs = ["*.md", "docs/**/*.md", "design/**/*.md", "examples/**/*.md", "skills/**/*.md", ".hub/templates/**/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]
 files = sorted({f for g in globs for f in glob.glob(g, recursive=True)})
 problems = []
 for name in files:
@@ -117,3 +120,21 @@ renumber: ## Give an entity a new ID and rewrite every reference (see Variables)
 	@dry_flag=""; \
 	case "$$DRY_RUN" in 1|true|yes) dry_flag="--dry-run" ;; esac; \
 	$(PYTHON) scripts/renumber.py --old "$$OLD" --new "$$NEW" $$dry_flag
+
+release-prepare: ## Create release/vVERSION branch and bump all three version files
+	@if [ -z "$$VERSION" ]; then \
+		echo 'Usage: make release-prepare VERSION=0.3.0 [DRY_RUN=1]'; \
+		exit 1; \
+	fi
+	@dry_flag=""; \
+	case "$$DRY_RUN" in 1|true|yes) dry_flag="--dry-run" ;; esac; \
+	$(PYTHON) scripts/release.py prepare "$$VERSION" $$dry_flag
+
+release-tag: ## Verify main, parity, tags and CI, then create and push annotated vVERSION tag
+	@if [ -z "$$VERSION" ]; then \
+		echo 'Usage: make release-tag VERSION=0.3.0 [MESSAGE="..."] [DRY_RUN=1]'; \
+		exit 1; \
+	fi
+	@dry_flag=""; \
+	case "$$DRY_RUN" in 1|true|yes) dry_flag="--dry-run" ;; esac; \
+	$(PYTHON) scripts/release.py tag "$$VERSION" $${MESSAGE:+--message "$$MESSAGE"} $$dry_flag
