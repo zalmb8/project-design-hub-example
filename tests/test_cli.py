@@ -32,7 +32,12 @@ if str(SRC) not in sys.path:
 
 from design_hub import __version__, github_setup
 from design_hub import assets as assets_mod
-from design_hub.assets import list_template_assets, load_schema, managed_files, read_asset_bytes
+from design_hub.assets import (
+    list_template_assets,
+    load_schema,
+    managed_files,
+    read_asset_bytes,
+)
 from design_hub.sync import template_override_drift
 from design_hub.validate import parse_frontmatter
 
