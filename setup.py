@@ -93,7 +93,7 @@ if __name__ == "__main__":
     else:
         setup(
             name="design-hub",
-            version="0.1.0",
+            version="0.2.0",
             description="Docs-as-Code, Spec-Driven Development CLI and schema framework for Project Design Hubs",
             packages=find_packages(where="src"),
             package_dir={"": "src"},
