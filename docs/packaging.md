@@ -155,6 +155,8 @@ design-hub github-setup [--repo OWNER/REPO] [--root PATH] [--team] [--check-cont
 
 If a project hub needs custom templates or schema extensions, place `.hub/templates/<template>.md`, `.hub/schema.json`, or `.hub/project.schema.json` in the hub root (bundled assets—including `.hub/project.schema.json` and `.hub/templates/project.yaml`—resolve from `--root/.hub/` first and fall back to the package assets when absent). When `--schema PATH` is passed to `validate` or `index`, that schema is used directly (and `validate` checks for `project.schema.json` beside `PATH` before falling back to `--root/.hub/` and the bundled asset).
 
+A local template override is the hub's own copy: framework upgrades no longer reach it, and `design-hub sync` never overwrites it. Instead, every `design-hub sync` run (including `--check` and `--dry-run`) prints a `NOTE` to stderr listing each `.hub/templates/` file that differs from the template bundled with the installed `design-hub` version. The note never changes the exit code. Merge the bundled changes into the override by hand, or delete the override to fall back to the bundled template.
+
 ---
 
 ## 5. Reusable GitHub Actions Workflow
@@ -201,3 +203,14 @@ design-hub index --check
 ```
 
 `design-hub sync` never modifies `design/`, `INDEX.md`, `.hub/graph.json`, `.hub/counters.json`, `.hub/project.yaml`, or `.github/CODEOWNERS`.
+
+### How Template Changes Reach a Hub
+
+Entity templates (`.hub/templates/*.md`, such as the `REV` template `review.md`) are not managed files, because a thin hub holds no copy of them:
+
+| Hub layout | How it gets new templates |
+| :--- | :--- |
+| Thin hub (no `.hub/templates/`) | Automatically. `design-hub new` reads the templates bundled with the installed package, so `pip install --upgrade -r requirements-hub.txt` is the whole upgrade. |
+| Hub with local overrides in `.hub/templates/` | Manually, per override. `design-hub sync` lists each override that differs from the bundled template (see [Optional Local Overrides](#optional-local-overrides)); merge the changes or delete the override. |
+
+Skills (`skills/*.md`) are managed files, so `design-hub sync` rewrites them. A skill and the template it fills (for example, `skills/advisory-review.md` and `review.md`) change together in one framework release, so upgrade the package and run `sync` together.

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from design_hub import __version__
-from design_hub.assets import managed_files, read_asset_bytes
+from design_hub.assets import list_template_assets, managed_files, read_asset_bytes
 from design_hub.init_hub import (
     DEFAULT_FRAMEWORK_REPO,
     FRAMEWORK_META_REL,
@@ -80,11 +80,50 @@ def plan_sync(root: Path) -> list[tuple[str, str, bytes]]:
     return changes
 
 
+def template_override_drift(root: Path) -> list[str]:
+    """Return local `.hub/templates/` overrides whose bytes differ from the bundled template.
+
+    Thin hubs have no `.hub/templates/`: `design-hub new` reads the bundled templates, so a
+    framework upgrade delivers template changes on its own. A local override is the hub's own
+    customization, so `sync` never rewrites it; it only reports the drift so the owner can
+    merge the bundled changes (or delete the override to fall back to the bundled template).
+    """
+    drifted: list[str] = []
+    for rel in list_template_assets():
+        local = root / rel
+        if local.is_file() and local.read_bytes() != read_asset_bytes(rel):
+            drifted.append(rel)
+    return drifted
+
+
+def _report_template_drift(root: Path) -> None:
+    try:
+        drifted = template_override_drift(root)
+    except OSError as exc:
+        print(f"WARNING: could not compare local .hub/templates/ overrides: {exc}", file=sys.stderr)
+        return
+    if not drifted:
+        return
+    print(
+        f"NOTE: {len(drifted)} local template override(s) differ from the templates bundled with "
+        f"design-hub {__version__}. 'design-hub sync' never overwrites them:",
+        file=sys.stderr,
+    )
+    for rel in drifted:
+        print(f"  - {rel}", file=sys.stderr)
+    print(
+        "Merge the bundled changes into each override, or delete it to use the bundled template.",
+        file=sys.stderr,
+    )
+
+
 def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> int:
     root_default = default_root if default_root is not None else Path.cwd()
     parser = argparse.ArgumentParser(
         description="Update framework-managed docs (AGENTS.md, CLAUDE.md, CONTRIBUTING.md, "
-        ".markdownlint.json, .github/PULL_REQUEST_TEMPLATE.md, skills/*.md) to match the installed design-hub package."
+        ".markdownlint.json, .github/PULL_REQUEST_TEMPLATE.md, skills/*.md) to match the installed design-hub package. "
+        "Entity templates are read from the package unless the hub overrides them in .hub/templates/; "
+        "sync never overwrites an override but reports any that differ from the bundled template."
     )
     parser.add_argument("--root", type=Path, default=root_default, help="Hub root (default: current directory).")
     parser.add_argument("--check", action="store_true", help="Exit non-zero if any managed file is out of sync.")
@@ -97,6 +136,8 @@ def main(argv: list[str] | None = None, *, default_root: Path | None = None) -> 
     except (OSError, RuntimeError, TypeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
+
+    _report_template_drift(root)
 
     if not changes:
         print(f"OK: Framework-managed files are in sync (design-hub {__version__}).")

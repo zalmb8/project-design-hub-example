@@ -26,10 +26,14 @@ links:
 ## Suggestions (Non-Blocking)
 - **[S1]** Add `ACT` entities once a second actor type (for example, a tenant administrator) appears.
 
+## Deferred to Lower Altitude
+- **[D1]** Can a `paid` invoice still be voided (for example, after a refund)? This is a state transition, not a boundary or actor question, so `SYS-001` should not answer it. → `DOM` (Invoice domain model)
+
 ## Resolution Log
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
 | B1 | Fixed | Diagram reduced to Tenant API Client and the billing platform. |
 | G1 | Fixed | Lower-altitude IDs removed; prose now points to the conceptual domain model. |
 | G2 | Fixed | `governed_by: [NFR-001]` added. |
-| S1 | Deferred | Revisit when a new actor is introduced. |
+| S1 | Postponed | Revisit when a new actor is introduced. |
+| D1 | Deferred | `DOM` (Invoice domain model) |

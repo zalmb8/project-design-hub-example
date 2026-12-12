@@ -363,6 +363,8 @@ def main() -> int:
         check("fresh thin hub passes design-hub validate --strict", vs.returncode == 0, vs.stdout + vs.stderr)
         check("fresh thin hub passes design-hub index --check", ic.returncode == 0, ic.stdout + ic.stderr)
         check("fresh thin hub passes design-hub sync --check", sc.returncode == 0, sc.stdout + sc.stderr)
+        check("fresh thin hub (no .hub/templates/) reports no template override drift",
+              "template override" not in sc.stderr, sc.stderr)
 
         # Also test default --root (cwd) when invoked inside the thin hub
         v_cwd = run_cli("validate", cwd=hub)
@@ -398,6 +400,13 @@ def main() -> int:
               and (hub / "design/governance/reviews/REV-001-review-order-service.md").is_file(),
               n1.stderr + n2.stderr + n3.stderr)
         rev_fm, _ = parse_frontmatter(hub / "design/governance/reviews/REV-001-review-order-service.md")
+        rev_text = (hub / "design/governance/reviews/REV-001-review-order-service.md").read_text(encoding="utf-8")
+        check("thin hub REV scaffold comes from the bundled template, with Deferred to Lower Altitude",
+              "## Deferred to Lower Altitude" in rev_text
+              and "- **[D1]**" in rev_text
+              and "AT THIS ALTITUDE" in rev_text
+              and rev_text.encode("utf-8").count(b"## ") == read_asset_bytes(".hub/templates/review.md").count(b"## "),
+              rev_text)
         check("design-hub new derives REV altitude from target on thin hub",
               rev_fm is not None and rev_fm["altitude"] == "logical", str(rev_fm))
         check("thin hub validates and index is fresh after `design-hub new`",
@@ -613,6 +622,47 @@ def main() -> int:
             and created_override.is_file()
             and "<!-- LOCAL OVERRIDE MARKER -->" in created_override.read_text(encoding="utf-8"),
             n_override.stdout + n_override.stderr,
+        )
+
+        # 9a. `design-hub sync` reports (but never overwrites) local template overrides that drift from bundled
+        same_tpl = hub / ".hub" / "templates" / "review.md"
+        same_tpl.write_bytes(read_asset_bytes(".hub/templates/review.md"))
+        drift_chk = run_cli("sync", "--root", str(hub), "--check")
+        drift_dry = run_cli("sync", "--root", str(hub), "--dry-run")
+        drift_apply = run_cli("sync", "--root", str(hub))
+        check(
+            "design-hub sync notes a drifted local template override without failing or overwriting it",
+            drift_chk.returncode == 0
+            and drift_dry.returncode == 0
+            and drift_apply.returncode == 0
+            and all(
+                "NOTE: 1 local template override(s)" in r.stderr
+                and ".hub/templates/component.md" in r.stderr
+                and ".hub/templates/review.md" not in r.stderr
+                for r in (drift_chk, drift_dry, drift_apply)
+            )
+            and "<!-- LOCAL OVERRIDE MARKER -->" in override_tpl.read_text(encoding="utf-8"),
+            drift_chk.stdout + drift_chk.stderr + drift_apply.stdout + drift_apply.stderr,
+        )
+        # An override frozen at an older framework version (e.g. a review.md with no Deferred section) is flagged.
+        old_review = read_asset_bytes(".hub/templates/review.md").decode("utf-8")
+        old_review = old_review.split("## Deferred to Lower Altitude")[0] + "## Resolution Log\n"
+        same_tpl.write_text(old_review, encoding="utf-8")
+        stale_chk = run_cli("sync", "--root", str(hub), "--check")
+        check(
+            "design-hub sync flags a stale local review.md override (pre-Deferred section) as drifted",
+            stale_chk.returncode == 0
+            and "NOTE: 2 local template override(s)" in stale_chk.stderr
+            and ".hub/templates/review.md" in stale_chk.stderr,
+            stale_chk.stdout + stale_chk.stderr,
+        )
+        same_tpl.unlink()
+        override_tpl.unlink()
+        clean_chk = run_cli("sync", "--root", str(hub), "--check")
+        check(
+            "design-hub sync reports no drift once local template overrides are removed",
+            clean_chk.returncode == 0 and "template override" not in clean_chk.stderr,
+            clean_chk.stdout + clean_chk.stderr,
         )
 
         # 9b. Thin-hub + multi-repo (.hub/project.yaml) with ZERO local schemas

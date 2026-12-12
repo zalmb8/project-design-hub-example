@@ -32,4 +32,5 @@ links:
 | B1 | Fixed | `CTR-001` added with an OpenAPI 3.1 spec; `CMP-001` exposes it. |
 | G1 | Fixed | Out-of-scope endpoint removed from `CMP-001` Interfaces. |
 | G2 | Fixed | `CTR-001` rejects unknown fields, including `tenant_id`, with `422`. |
-| S1 | Deferred | Out of scope for the invoicing MVP. |
+| S1 | Postponed | Out of scope for the invoicing MVP. |
+| REV-001 D1 | Answered | `DOM-001` Business Invariant 3 and Transition Rules: `paid` is terminal and cannot move to `void`. |
